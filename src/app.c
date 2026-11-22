@@ -120,6 +120,8 @@ struct SurPlayer {
     uint64_t track_gen;
     uint64_t search_gen;
     GCancellable *scan_cancel;
+    GCancellable *search_cancel;
+    GCancellable *resolve_cancel;
     GHashTable *saved_urls;
     GHashTable *dl_urls;
     GPtrArray *online_results;
@@ -405,11 +407,27 @@ static gboolean on_gst_bus(GstBus *bus, GstMessage *msg, gpointer ud) {
         case GST_MESSAGE_ERROR: {
             GError *err = NULL;
             gst_message_parse_error(msg, &err, NULL);
+            gtk_spinner_stop(p->loading_spinner);
+            gtk_widget_set_visible(GTK_WIDGET(p->loading_spinner), FALSE);
             set_playing(p, false);
             char *m = g_strdup_printf("Can't play track: %s", err ? err->message : "unknown");
             announce(p, m);
             g_free(m);
             g_clear_error(&err);
+            break;
+        }
+        case GST_MESSAGE_BUFFERING: {
+            gint percent = 100;
+            gst_message_parse_buffering(msg, &percent);
+            if (percent < 100) {
+                gtk_widget_set_visible(GTK_WIDGET(p->loading_spinner), TRUE);
+                gtk_spinner_start(p->loading_spinner);
+                if (p->playing) gst_element_set_state(p->playbin, GST_STATE_PAUSED);
+            } else {
+                gtk_spinner_stop(p->loading_spinner);
+                gtk_widget_set_visible(GTK_WIDGET(p->loading_spinner), FALSE);
+                if (p->playing) gst_element_set_state(p->playbin, GST_STATE_PLAYING);
+            }
             break;
         }
         case GST_MESSAGE_EOS:
@@ -616,10 +634,10 @@ static void resolve_out_free(gpointer d) {
 }
 
 static void resolve_worker(GTask *task, gpointer src, gpointer td, GCancellable *c) {
-    (void)src; (void)c;
+    (void)src;
     AsyncCtx *ctx = td;
     ResolveOut *out = g_new0(ResolveOut, 1);
-    out->stream = sur_online_resolve(ctx->arg, &out->err);
+    out->stream = sur_online_resolve(ctx->arg, c, &out->err);
     g_task_return_pointer(task, out, resolve_out_free);
 }
 
@@ -632,6 +650,7 @@ static void resolve_done(GObject *src, GAsyncResult *res, gpointer ud) {
         resolve_out_free(out);
         return;
     }
+    g_clear_object(&p->resolve_cancel);
     gtk_spinner_stop(p->loading_spinner);
     gtk_widget_set_visible(GTK_WIDGET(p->loading_spinner), FALSE);
     if (out->stream) {
@@ -739,6 +758,10 @@ static void play_current(SurPlayer *p) {
     p->seek_in_flight_us = 0;
     p->has_queued_seek = false;
     p->last_user_seek_us = 0;
+    if (p->resolve_cancel) {
+        g_cancellable_cancel(p->resolve_cancel);
+        g_clear_object(&p->resolve_cancel);
+    }
 
     if (p->playbin) gst_element_set_state(p->playbin, GST_STATE_READY);
 
@@ -785,12 +808,13 @@ static void play_current(SurPlayer *p) {
     } else {
         gtk_widget_set_visible(GTK_WIDGET(p->loading_spinner), TRUE);
         gtk_spinner_start(p->loading_spinner);
+        p->resolve_cancel = g_cancellable_new();
         AsyncCtx *ac = g_new0(AsyncCtx, 1);
         ac->player = player_ref(p);
         ac->gen = gen;
         ac->arg = g_strdup(t->path_or_url);
         ac->fallback_thumb = g_strdup(t->thumbnail);
-        GTask *task = g_task_new(NULL, NULL, resolve_done, ac);
+        GTask *task = g_task_new(NULL, p->resolve_cancel, resolve_done, ac);
         g_task_set_task_data(task, ac, async_ctx_free);
         g_task_run_in_thread(task, resolve_worker);
         g_object_unref(task);
@@ -1163,10 +1187,10 @@ static void search_out_free(gpointer d) {
 }
 
 static void search_worker(GTask *task, gpointer src, gpointer td, GCancellable *c) {
-    (void)src; (void)c;
+    (void)src;
     AsyncCtx *ctx = td;
     SearchOut *out = g_new0(SearchOut, 1);
-    out->results = sur_online_search(ctx->arg, &out->err);
+    out->results = sur_online_search(ctx->arg, c, &out->err);
     g_task_return_pointer(task, out, search_out_free);
 }
 
@@ -1179,6 +1203,7 @@ static void search_done(GObject *src, GAsyncResult *res, gpointer ud) {
         search_out_free(out);
         return;
     }
+    g_clear_object(&p->search_cancel);
     gtk_spinner_stop(p->online_spinner);
     gtk_widget_set_visible(GTK_WIDGET(p->online_spinner), FALSE);
     if (out->results) {
@@ -1199,12 +1224,17 @@ static void on_search_activate(GtkSearchEntry *e, gpointer ud) {
     const char *q = gtk_editable_get_text(GTK_EDITABLE(e));
     if (!q || !q[0]) return;
     p->search_gen++;
+    if (p->search_cancel) {
+        g_cancellable_cancel(p->search_cancel);
+        g_clear_object(&p->search_cancel);
+    }
+    p->search_cancel = g_cancellable_new();
     gtk_widget_set_visible(GTK_WIDGET(p->online_spinner), TRUE);
     gtk_spinner_start(p->online_spinner);
     gtk_label_set_label(p->online_status, "Searching…");
     AsyncCtx *ac = g_new0(AsyncCtx, 1);
     ac->player = player_ref(p); ac->gen = p->search_gen; ac->arg = g_strdup(q);
-    GTask *t = g_task_new(NULL, NULL, search_done, ac);
+    GTask *t = g_task_new(NULL, p->search_cancel, search_done, ac);
     g_task_set_task_data(t, ac, async_ctx_free);
     g_task_run_in_thread(t, search_worker);
     g_object_unref(t);
@@ -1235,11 +1265,11 @@ static void on_toast_play_saved(AdwToast *t, gpointer ud) {
 }
 
 static void dl_worker(GTask *task, gpointer src, gpointer td, GCancellable *c) {
-    (void)src; (void)c;
+    (void)src;
     AsyncCtx *ctx = td;
     char *dir = sur_download_dir();
     DlOut *out = g_new0(DlOut, 1);
-    out->saved_path = sur_online_download(ctx->arg, dir, &out->err);
+    out->saved_path = sur_online_download(ctx->arg, dir, c, &out->err);
     g_free(dir);
     g_task_return_pointer(task, out, dl_out_free);
 }
@@ -1741,6 +1771,8 @@ static void shutdown_player(SurPlayer *p) {
     p->playing = false;
     g_clear_pointer(&p->mpris, sur_mpris_close);
     if (p->scan_cancel) { g_cancellable_cancel(p->scan_cancel); g_clear_object(&p->scan_cancel); }
+    if (p->search_cancel) { g_cancellable_cancel(p->search_cancel); g_clear_object(&p->search_cancel); }
+    if (p->resolve_cancel) { g_cancellable_cancel(p->resolve_cancel); g_clear_object(&p->resolve_cancel); }
     if (p->tick_id) { g_source_remove(p->tick_id); p->tick_id = 0; }
     if (p->bus_watch_id) { g_source_remove(p->bus_watch_id); p->bus_watch_id = 0; }
     if (p->playbin) {

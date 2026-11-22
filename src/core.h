@@ -130,9 +130,9 @@ void sur_search_result_free(SurSearchResult *r);
 void sur_resolved_stream_free(SurResolvedStream *r);
 GPtrArray *sur_parse_search_output(const char *stdout_str);
 SurResolvedStream *sur_parse_resolved_line(const char *line);
-GPtrArray *sur_online_search(const char *query, char **out_err);
-SurResolvedStream *sur_online_resolve(const char *page_url, char **out_err);
-char *sur_online_download(const char *page_url, const char *dest_dir, char **out_err);
+GPtrArray *sur_online_search(const char *query, GCancellable *cancel, char **out_err);
+SurResolvedStream *sur_online_resolve(const char *page_url, GCancellable *cancel, char **out_err);
+char *sur_online_download(const char *page_url, const char *dest_dir, GCancellable *cancel, char **out_err);
 
 /* Artwork & adaptive color palette */
 void sur_artwork_free(SurArtwork *art);

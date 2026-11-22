@@ -827,17 +827,56 @@ SurResolvedStream *sur_parse_resolved_line(const char *line) {
     return r;
 }
 
-static bool run_cmd_capture(const char *const *argv, char **out_stdout, char **out_stderr) {
+static void on_subproc_cancelled(GCancellable *c, gpointer ud) {
+    (void)c;
+    g_subprocess_force_exit(G_SUBPROCESS(ud));
+}
+
+static char *bytes_to_cstr(GBytes *b) {
+    if (!b) return NULL;
+    gsize len = 0;
+    const char *data = g_bytes_get_data(b, &len);
+    return g_strndup(data ? data : "", len);
+}
+
+static bool run_cmd_capture(const char *const *argv, GCancellable *cancel,
+                            char **out_stdout, char **out_stderr) {
+    if (out_stdout) *out_stdout = NULL;
+    if (out_stderr) *out_stderr = NULL;
+    if (cancel && g_cancellable_is_cancelled(cancel)) return false;
+
     GError *err = NULL;
-    int status = 0;
-    bool ok = g_spawn_sync(NULL, (char **)argv, NULL, G_SPAWN_DEFAULT, NULL, NULL,
-                           out_stdout, out_stderr, &status, &err);
-    if (!ok) {
+    GSubprocess *proc = g_subprocess_newv(
+        argv, G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_PIPE, &err);
+    if (!proc) {
         if (out_stderr) *out_stderr = g_strdup(err ? err->message : "Spawn failed");
         g_clear_error(&err);
         return false;
     }
-    return g_spawn_check_wait_status(status, NULL);
+
+    gulong hid = 0;
+    if (cancel)
+        hid = g_cancellable_connect(cancel, G_CALLBACK(on_subproc_cancelled), proc, NULL);
+
+    GBytes *bout = NULL, *berr = NULL;
+    bool comm_ok = g_subprocess_communicate(proc, NULL, cancel, &bout, &berr, &err);
+    if (cancel && hid) g_cancellable_disconnect(cancel, hid);
+
+    if (out_stdout) *out_stdout = bytes_to_cstr(bout);
+    if (out_stderr) *out_stderr = bytes_to_cstr(berr);
+    g_clear_pointer(&bout, g_bytes_unref);
+    g_clear_pointer(&berr, g_bytes_unref);
+
+    bool ok = comm_ok && g_subprocess_get_successful(proc);
+    if (!comm_ok && err) {
+        if (out_stderr && (!*out_stderr || !(*out_stderr)[0])) {
+            g_free(*out_stderr);
+            *out_stderr = g_strdup(err->message);
+        }
+        g_clear_error(&err);
+    }
+    g_object_unref(proc);
+    return ok;
 }
 
 static char *last_line_or(const char *stderr_str, const char *fallback) {
@@ -851,7 +890,7 @@ static char *last_line_or(const char *stderr_str, const char *fallback) {
     return res[0] ? res : (g_free(res), g_strdup(fallback));
 }
 
-GPtrArray *sur_online_search(const char *query, char **out_err) {
+GPtrArray *sur_online_search(const char *query, GCancellable *cancel, char **out_err) {
     char *ytdlp = sur_find_yt_dlp();
     if (!ytdlp) {
         if (out_err) *out_err = g_strdup("yt-dlp not found. Install yt-dlp to search online.");
@@ -865,10 +904,11 @@ GPtrArray *sur_online_search(const char *query, char **out_err) {
         "%%(title)s%c%%(channel,uploader,artist)s%c%%(duration)s%c%%(webpage_url,url)s%c%%(thumbnail)s",
         SUR_SEP, SUR_SEP, SUR_SEP, SUR_SEP);
     const char *argv[] = {
-        ytdlp, "--flat-playlist", "--no-warnings", "--ignore-errors", "--print", tmpl, target, NULL
+        ytdlp, "-4", "--socket-timeout", "10",
+        "--flat-playlist", "--no-warnings", "--ignore-errors", "--print", tmpl, target, NULL
     };
     char *out = NULL, *err = NULL;
-    bool ok = run_cmd_capture(argv, &out, &err);
+    bool ok = run_cmd_capture(argv, cancel, &out, &err);
     GPtrArray *results = sur_parse_search_output(out);
     if (results->len == 0 && !ok) {
         if (out_err) *out_err = last_line_or(err, "Online search failed");
@@ -884,7 +924,7 @@ GPtrArray *sur_online_search(const char *query, char **out_err) {
     return results;
 }
 
-SurResolvedStream *sur_online_resolve(const char *page_url, char **out_err) {
+SurResolvedStream *sur_online_resolve(const char *page_url, GCancellable *cancel, char **out_err) {
     char *ytdlp = sur_find_yt_dlp();
     if (!ytdlp) {
         if (out_err) *out_err = g_strdup("yt-dlp not found.");
@@ -894,11 +934,12 @@ SurResolvedStream *sur_online_resolve(const char *page_url, char **out_err) {
         "%%(url)s%c%%(title)s%c%%(artist,channel,uploader)s%c%%(duration)s%c%%(thumbnail)s%c%%(acodec,ext)s",
         SUR_SEP, SUR_SEP, SUR_SEP, SUR_SEP, SUR_SEP);
     const char *argv[] = {
-        ytdlp, "-f", "bestaudio[ext=opus]/bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio/best",
+        ytdlp, "-4", "--socket-timeout", "10",
+        "-f", "bestaudio[ext=opus]/bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio/best",
         "--no-playlist", "--no-warnings", "--print", tmpl, page_url, NULL
     };
     char *out = NULL, *err = NULL;
-    bool ok = run_cmd_capture(argv, &out, &err);
+    bool ok = run_cmd_capture(argv, cancel, &out, &err);
     SurResolvedStream *res = NULL;
     if (ok && out) {
         char *nl = strchr(out, '\n');
@@ -913,7 +954,7 @@ SurResolvedStream *sur_online_resolve(const char *page_url, char **out_err) {
     return res;
 }
 
-char *sur_online_download(const char *page_url, const char *dest_dir, char **out_err) {
+char *sur_online_download(const char *page_url, const char *dest_dir, GCancellable *cancel, char **out_err) {
     char *ytdlp = sur_find_yt_dlp();
     if (!ytdlp) {
         if (out_err) *out_err = g_strdup("yt-dlp not found.");
@@ -922,13 +963,14 @@ char *sur_online_download(const char *page_url, const char *dest_dir, char **out
     g_mkdir_with_parents(dest_dir, 0755);
     char *tmpl = g_build_filename(dest_dir, "%(title)s.%(ext)s", NULL);
     const char *argv[] = {
-        ytdlp, "-f", "bestaudio[ext=opus]/bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio",
+        ytdlp, "-4", "--socket-timeout", "15",
+        "-f", "bestaudio[ext=opus]/bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio",
         "-x", "--audio-format", "best", "--embed-thumbnail", "--add-metadata",
         "--no-playlist", "--no-warnings", "--print", "after_move:filepath",
         "-o", tmpl, page_url, NULL
     };
     char *out = NULL, *err = NULL;
-    bool ok = run_cmd_capture(argv, &out, &err);
+    bool ok = run_cmd_capture(argv, cancel, &out, &err);
     char *saved = NULL;
     if (ok && out) {
         g_strchomp(out);
@@ -1173,7 +1215,7 @@ char *sur_cache_art_bytes(const uint8_t *bytes, size_t len) {
 }
 
 GBytes *sur_fetch_url_bytes(const char *url) {
-    const char *argv[] = {"curl", "-fsSL", "--max-time", "8", "--max-filesize", "8388608", url, NULL};
+    const char *argv[] = {"curl", "-4", "-fsSL", "--max-time", "8", "--max-filesize", "8388608", url, NULL};
     GSubprocess *proc = g_subprocess_newv(argv, G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL);
     if (!proc) return NULL;
     GBytes *out = NULL;
