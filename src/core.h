@@ -177,8 +177,19 @@ GBytes *sur_fetch_url_bytes(const char *url);
 char *sur_personal_hero_path(void);
 char *sur_default_vinyl_path(void);
 void sur_vinyl_palette_for_track(const char *title, const char *artist, SurVinylPalette *out);
+GdkTexture *sur_texture_from_file(const char *path, int max_w, int max_h);
 SurArtwork *sur_artwork_personal_hero(void);
 SurArtwork *sur_artwork_tinted_vinyl(const char *title, const char *artist);
 GdkTexture *sur_render_vinyl_badge_texture(const uint8_t ink[3], int size);
+
+typedef struct {
+    char *title;
+    char *artist;
+    int64_t duration_secs;
+    GdkTexture *thumb; /* 96x96 square embedded art, or NULL */
+} SurFileMeta;
+
+void sur_file_meta_free(SurFileMeta *m);
+SurFileMeta *sur_probe_audio_file(const char *path);
 
 #endif

@@ -22,9 +22,19 @@
 #define SEEK_TIMEOUT_US 2000000
 
 static const char BASE_CSS[] =
-    ".sur-window{background-color:#0a0a0f;color:#f3f2f8;"
+    "window.sur-window,window.sur-window .background{"
+    "background-color:#0a0a0f;background-image:none;color:#f3f2f8;"
     "font-family:\"Anthropic Sans Display\",system-ui,sans-serif;}"
-    "headerbar.sur-header{background:transparent;border-bottom:none;box-shadow:none;}"
+    "window.sur-window headerbar.sur-header{"
+    "background-color:transparent;background-image:none;border-bottom:none;box-shadow:none;}"
+    "window.sur-window headerbar.sur-header button,window.sur-window headerbar.sur-header togglebutton,"
+    "window.sur-window headerbar.sur-header menubutton > button{"
+    "background-color:transparent;background-image:none;border:none;box-shadow:none;color:alpha(white,0.86);}"
+    "window.sur-window headerbar.sur-header button:hover,window.sur-window headerbar.sur-header togglebutton:hover,"
+    "window.sur-window headerbar.sur-header menubutton > button:hover{"
+    "background-color:alpha(white,0.10);background-image:none;}"
+    "window.sur-window headerbar.sur-header togglebutton:checked{"
+    "background-color:alpha(white,0.14);background-image:none;}"
     ".sur-eyebrow{font-size:11px;font-weight:600;letter-spacing:1.2px;color:alpha(white,0.62);}"
     ".sur-cover-frame{border-radius:20px;background-color:#151520;"
     "box-shadow:0 14px 32px alpha(black,0.52);border:1px solid alpha(white,0.10);}"
@@ -32,40 +42,52 @@ static const char BASE_CSS[] =
     ".sur-subtitle{font-size:13px;color:alpha(white,0.68);}"
     ".sur-badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;"
     "background-color:alpha(white,0.11);color:alpha(white,0.82);}"
-    ".sur-play-button{min-width:54px;min-height:54px;border-radius:999px;"
-    "box-shadow:0 6px 20px alpha(black,0.42);}"
-    ".sur-accent-btn{border-radius:999px;font-weight:600;padding:8px 16px;}"
-    ".sur-frosted-btn{border-radius:999px;font-weight:600;padding:8px 16px;"
-    "background-color:rgba(27,27,41,0.84);color:#ffffff;border:1px solid alpha(white,0.14);}"
-    ".sur-frosted-btn:hover{background-color:rgba(38,38,56,0.92);}"
+    "window.sur-window button.sur-play-button{min-width:54px;min-height:54px;border-radius:999px;}"
+    "window.sur-window button.sur-accent-btn{border-radius:999px;font-weight:600;padding:9px 16px;}"
+    "window.sur-window button.sur-frosted-btn{border-radius:999px;font-weight:600;padding:9px 16px;"
+    "background-color:rgba(24,24,36,0.88);background-image:none;color:#ffffff;"
+    "border:1px solid alpha(white,0.16);box-shadow:none;}"
+    "window.sur-window button.sur-frosted-btn:hover{"
+    "background-color:rgba(36,36,52,0.95);background-image:none;color:#ffffff;}"
     ".sur-hero-card{border-radius:22px;background-color:#12121b;"
-    "border:1px solid alpha(white,0.10);box-shadow:0 12px 30px alpha(black,0.45);}"
+    "border:1px solid alpha(white,0.10);box-shadow:0 12px 30px alpha(black,0.50);}"
     ".sur-hero-scrim{background-image:linear-gradient(to bottom,"
-    "rgba(12,12,20,0.0) 0%,rgba(12,12,20,0.12) 44%,rgba(12,12,20,0.78) 64%,"
-    "rgba(12,12,20,0.95) 82%,rgba(12,12,20,0.98) 100%);}"
+    "rgba(12,12,20,0.0) 0%,rgba(12,12,20,0.10) 44%,rgba(12,12,20,0.78) 64%,"
+    "rgba(12,12,20,0.95) 82%,rgba(12,12,20,0.99) 100%);}"
     ".sur-hero-title{font-size:20px;font-weight:700;color:#ffffff;}"
     ".sur-hero-sub{font-size:12.5px;color:#e0ddea;}"
-    ".sur-queue-sidebar{background-color:rgba(12,12,18,0.94);border-left:1px solid alpha(white,0.08);}"
+    "window.sur-window list.sur-cards-list{background:transparent;border:none;box-shadow:none;}"
+    "window.sur-window list.sur-cards-list > row{background:transparent;border:none;padding:0;margin:0 0 8px 0;}"
+    "window.sur-window button.sur-track-card{border-radius:14px;background-color:#14141e;background-image:none;"
+    "border:1px solid alpha(white,0.06);padding:9px 12px;box-shadow:none;}"
+    "window.sur-window button.sur-track-card:hover{background-color:#1c1c2a;background-image:none;}"
+    ".sur-row-thumb{border-radius:10px;background-color:#1f1e2d;}"
+    ".sur-row-title{font-size:14px;font-weight:600;color:#ffffff;}"
+    ".sur-row-sub{font-size:12px;color:alpha(white,0.58);}"
+    ".sur-queue-sidebar{background-color:rgba(12,12,18,0.96);border-left:1px solid alpha(white,0.08);}"
     ".sur-queue-list,.sur-online-list,.sur-lyrics-list{background:transparent;}"
-    ".sur-queue-row{border-radius:10px;padding:6px 8px;}"
-    ".sur-queue-row.sur-active{background-color:alpha(white,0.12);}"
+    "window.sur-window list.sur-queue-list > row,window.sur-window list.sur-online-list > row,"
+    "window.sur-window list.sur-lyrics-list > row{background:transparent;border:none;padding:0;}"
+    "window.sur-window button.sur-queue-row{border-radius:10px;padding:6px 8px;background:transparent;background-image:none;border:none;box-shadow:none;}"
+    "window.sur-window button.sur-queue-row:hover{background-color:alpha(white,0.06);}"
+    "window.sur-window button.sur-queue-row.sur-active{background-color:alpha(white,0.12);}"
     ".sur-online-row{border-radius:14px;background-color:#14141e;"
     "border:1px solid alpha(white,0.07);padding:8px 10px;}"
     ".sur-time{font-size:12px;color:alpha(white,0.58);}"
-    ".sur-save-overlay{min-width:34px;min-height:34px;border-radius:999px;"
-    "background-color:rgba(14,14,22,0.88);border:1px solid alpha(white,0.18);"
-    "box-shadow:0 4px 12px alpha(black,0.45);}"
-    "scale.sur-seek trough{min-height:4px;border-radius:999px;background-color:alpha(white,0.16);}"
-    "scale.sur-seek slider{min-width:13px;min-height:13px;border-radius:999px;}"
-    ".sur-lyrics-panel{border-radius:20px;background-color:rgba(8,8,14,0.56);"
+    "window.sur-window button.sur-save-overlay{min-width:34px;min-height:34px;border-radius:999px;"
+    "background-color:rgba(14,14,22,0.88);background-image:none;color:#ffffff;"
+    "border:1px solid alpha(white,0.18);box-shadow:0 4px 12px alpha(black,0.45);}"
+    "window.sur-window scale.sur-seek trough{min-height:4px;border-radius:999px;background-color:alpha(white,0.16);border:none;}"
+    "window.sur-window scale.sur-seek slider{min-width:13px;min-height:13px;border-radius:999px;box-shadow:none;}"
+    ".sur-lyrics-panel{border-radius:20px;background-color:rgba(8,8,14,0.62);"
     "border:1px solid alpha(white,0.08);}"
     ".sur-lyric-line{font-size:14px;font-weight:500;color:alpha(white,0.44);padding:5px 10px;border-radius:8px;}"
     ".sur-lyric-line.sur-lyric-active{font-size:16.5px;font-weight:700;color:#ffffff;}"
     ".sur-mini-bar{border-radius:16px;border:1px solid alpha(white,0.09);"
-    "box-shadow:0 8px 22px alpha(black,0.45);}"
+    "box-shadow:0 8px 22px alpha(black,0.48);}"
     ".sur-mini-thumb{border-radius:9px;background-color:#1f1e2d;}"
-    ".sur-mini-progress trough{min-height:2.5px;border-radius:0;background-color:alpha(white,0.10);}"
-    ".sur-mini-progress progress{min-height:2.5px;border-radius:0;}"
+    "window.sur-window progressbar.sur-mini-progress trough{min-height:2.5px;border-radius:0;background-color:alpha(white,0.10);border:none;}"
+    "window.sur-window progressbar.sur-mini-progress progress{min-height:2.5px;border-radius:0;}"
     ".sur-radio-pill{font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;}";
 
 struct SurPlayer {
@@ -166,9 +188,11 @@ struct SurPlayer {
     double pre_fade_volume;
     bool sleep_fading;
 
-    /* Personal hero / fallback art */
+    /* Personal hero / fallback art & file metadata cache */
     char *personal_hero_path;
+    GdkTexture *hero_banner_texture;
     SurArtwork *hero_fallback_art;
+    GHashTable *file_meta_cache; /* path -> SurFileMeta* */
     uint8_t cur_accent[3];
     uint8_t cur_tint[3];
 
@@ -208,7 +232,9 @@ static void player_unref(SurPlayer *p) {
     if (g_atomic_int_dec_and_test(&p->refcount)) {
         g_clear_pointer(&p->art_uri, g_free);
         g_clear_pointer(&p->personal_hero_path, g_free);
+        g_clear_object(&p->hero_banner_texture);
         g_clear_pointer(&p->hero_fallback_art, sur_artwork_free);
+        g_clear_pointer(&p->file_meta_cache, g_hash_table_unref);
         g_clear_pointer(&p->lyrics_data, sur_lyrics_free);
         g_clear_pointer(&p->lyric_row_labels, g_ptr_array_unref);
         g_clear_pointer(&p->saved_map, g_hash_table_unref);
@@ -1519,29 +1545,152 @@ static void dl_row_ctx_free(gpointer d, GClosure *cl) {
     g_ptr_array_unref(c->paths);
     g_free(c);
 }
-static void on_dl_row_activated(AdwActionRow *r, gpointer ud) {
-    (void)r;
+static void on_dl_card_clicked(GtkButton *b, gpointer ud) {
+    (void)b;
     DlRowCtx *c = ud;
     play_downloaded(c->p, c->paths, c->idx, false);
+}
+
+typedef struct {
+    SurPlayer *p;
+    char *path;
+    GtkWidget *thumb_pic;
+    GtkWidget *sub_lbl;
+    GtkWidget *dur_lbl;
+    char *codec_str;
+} ThumbProbeCtx;
+
+static void thumb_probe_ctx_free(gpointer d) {
+    ThumbProbeCtx *c = d;
+    player_unref(c->p);
+    g_free(c->path);
+    g_free(c->codec_str);
+    g_clear_object(&c->thumb_pic);
+    g_clear_object(&c->sub_lbl);
+    g_clear_object(&c->dur_lbl);
+    g_free(c);
+}
+
+static void thumb_probe_worker(GTask *task, gpointer src, gpointer td, GCancellable *c) {
+    (void)src; (void)c;
+    ThumbProbeCtx *ctx = td;
+    SurFileMeta *meta = sur_probe_audio_file(ctx->path);
+    g_task_return_pointer(task, meta, (GDestroyNotify)sur_file_meta_free);
+}
+
+static void apply_file_meta_to_row(GtkWidget *thumb_pic, GtkWidget *sub_lbl, GtkWidget *dur_lbl,
+                                   const char *codec_str, const SurFileMeta *meta) {
+    if (!meta) return;
+    if (meta->thumb) {
+        gtk_picture_set_paintable(GTK_PICTURE(thumb_pic), GDK_PAINTABLE(meta->thumb));
+    }
+    if (meta->artist && meta->artist[0]) {
+        char *s = (codec_str && codec_str[0])
+            ? g_strdup_printf("%s · %s", meta->artist, codec_str)
+            : g_strdup(meta->artist);
+        gtk_label_set_label(GTK_LABEL(sub_lbl), s);
+        g_free(s);
+    }
+    if (meta->duration_secs >= 0) {
+        char db[32];
+        sur_format_time(meta->duration_secs, db, sizeof(db));
+        gtk_label_set_label(GTK_LABEL(dur_lbl), db);
+        gtk_widget_set_visible(dur_lbl, TRUE);
+    }
+}
+
+static void thumb_probe_done(GObject *src, GAsyncResult *res, gpointer ud) {
+    (void)src;
+    ThumbProbeCtx *ctx = ud;
+    SurFileMeta *meta = g_task_propagate_pointer(G_TASK(res), NULL);
+    if (!meta || ctx->p->stopped) {
+        sur_file_meta_free(meta);
+        return;
+    }
+    apply_file_meta_to_row(ctx->thumb_pic, ctx->sub_lbl, ctx->dur_lbl, ctx->codec_str, meta);
+    g_hash_table_replace(ctx->p->file_meta_cache, g_strdup(ctx->path), meta);
+}
+
+static GtkWidget *make_row_thumb(SurPlayer *p, const char *title, const char *artist) {
+    GtkWidget *pic = gtk_picture_new();
+    gtk_picture_set_content_fit(GTK_PICTURE(pic), GTK_CONTENT_FIT_COVER);
+    gtk_widget_set_size_request(pic, 44, 44);
+    gtk_widget_set_overflow(pic, GTK_OVERFLOW_HIDDEN);
+    gtk_widget_add_css_class(pic, "sur-row-thumb");
+    if (p->hero_fallback_art && p->hero_fallback_art->texture) {
+        gtk_picture_set_paintable(GTK_PICTURE(pic), GDK_PAINTABLE(p->hero_fallback_art->texture));
+    } else {
+        SurArtwork *v = sur_artwork_tinted_vinyl(title, artist);
+        if (v) {
+            gtk_picture_set_paintable(GTK_PICTURE(pic), GDK_PAINTABLE(v->texture));
+            sur_artwork_free(v);
+        }
+    }
+    return pic;
 }
 
 static GtkWidget *make_downloaded_row(SurPlayer *p, const char *path, GPtrArray *all_paths, int idx) {
     char *title = sur_title_from_path(path);
     char *ext = sur_codec_from_path(path);
-    char *et = g_markup_escape_text(title, -1);
-    char *es = g_markup_escape_text(ext ? ext : "AUDIO", -1);
-    GtkWidget *row = adw_action_row_new();
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), et);
-    adw_action_row_set_subtitle(ADW_ACTION_ROW(row), es);
-    gtk_list_box_row_set_activatable(GTK_LIST_BOX_ROW(row), TRUE);
-    adw_action_row_add_prefix(ADW_ACTION_ROW(row), gtk_image_new_from_icon_name("audio-x-generic-symbolic"));
-    adw_action_row_add_suffix(ADW_ACTION_ROW(row), gtk_image_new_from_icon_name("media-playback-start-symbolic"));
-    g_free(title); g_free(ext); g_free(et); g_free(es);
+    const char *codec = ext ? ext : "AUDIO";
+
+    GtkWidget *thumb = make_row_thumb(p, title, NULL);
+    GtkWidget *tl = gtk_label_new(title);
+    gtk_label_set_single_line_mode(GTK_LABEL(tl), TRUE);
+    gtk_label_set_ellipsize(GTK_LABEL(tl), PANGO_ELLIPSIZE_END);
+    gtk_widget_set_halign(tl, GTK_ALIGN_START);
+    gtk_widget_add_css_class(tl, "sur-row-title");
+
+    GtkWidget *sl = gtk_label_new(codec);
+    gtk_label_set_single_line_mode(GTK_LABEL(sl), TRUE);
+    gtk_label_set_ellipsize(GTK_LABEL(sl), PANGO_ELLIPSIZE_END);
+    gtk_widget_set_halign(sl, GTK_ALIGN_START);
+    gtk_widget_add_css_class(sl, "sur-row-sub");
+
+    GtkWidget *col = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+    gtk_widget_set_hexpand(col, TRUE);
+    gtk_widget_set_valign(col, GTK_ALIGN_CENTER);
+    gtk_box_append(GTK_BOX(col), tl);
+    gtk_box_append(GTK_BOX(col), sl);
+
+    GtkWidget *dl = gtk_label_new("");
+    gtk_widget_set_valign(dl, GTK_ALIGN_CENTER);
+    gtk_widget_add_css_class(dl, "numeric");
+    gtk_widget_add_css_class(dl, "sur-time");
+    gtk_widget_set_visible(dl, FALSE);
+
+    GtkWidget *hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+    gtk_box_append(GTK_BOX(hbox), thumb);
+    gtk_box_append(GTK_BOX(hbox), col);
+    gtk_box_append(GTK_BOX(hbox), dl);
+
+    GtkWidget *btn = gtk_button_new();
+    gtk_button_set_child(GTK_BUTTON(btn), hbox);
+    gtk_widget_add_css_class(btn, "sur-track-card");
+
+    SurFileMeta *cached = g_hash_table_lookup(p->file_meta_cache, path);
+    if (cached) {
+        apply_file_meta_to_row(thumb, sl, dl, codec, cached);
+    } else {
+        ThumbProbeCtx *pc = g_new0(ThumbProbeCtx, 1);
+        pc->p = player_ref(p);
+        pc->path = g_strdup(path);
+        pc->thumb_pic = g_object_ref(thumb);
+        pc->sub_lbl = g_object_ref(sl);
+        pc->dur_lbl = g_object_ref(dl);
+        pc->codec_str = g_strdup(codec);
+        GTask *t = g_task_new(NULL, NULL, thumb_probe_done, pc);
+        g_task_set_task_data(t, pc, thumb_probe_ctx_free);
+        g_task_run_in_thread(t, thumb_probe_worker);
+        g_object_unref(t);
+    }
+
+    g_free(title); g_free(ext);
 
     DlRowCtx *c = g_new(DlRowCtx, 1);
     c->p = p; c->paths = g_ptr_array_ref(all_paths); c->idx = idx;
-    g_signal_connect_data(row, "activated", G_CALLBACK(on_dl_row_activated), c, dl_row_ctx_free, 0);
-    return row;
+    g_signal_connect_data(btn, "clicked", G_CALLBACK(on_dl_card_clicked), c, dl_row_ctx_free, 0);
+    return btn;
 }
 
 typedef struct { SurPlayer *p; SurHistoryItem *item; } HistRowCtx;
@@ -1551,8 +1700,8 @@ static void hist_row_ctx_free(gpointer d, GClosure *cl) {
     sur_history_item_free(c->item);
     g_free(c);
 }
-static void on_hist_row_activated(AdwActionRow *r, gpointer ud) {
-    (void)r;
+static void on_hist_card_clicked(GtkButton *b, gpointer ud) {
+    (void)b;
     HistRowCtx *c = ud;
     play_history_item(c->p, c->item);
 }
@@ -1571,22 +1720,53 @@ static GtkWidget *make_history_row(SurPlayer *p, const SurHistoryItem *item) {
     } else {
         sub = g_strdup(item->artist_or_sub ? item->artist_or_sub : "");
     }
-    char *et = g_markup_escape_text(item->title, -1);
-    char *es = g_markup_escape_text(sub, -1);
-    GtkWidget *row = adw_action_row_new();
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), et);
-    adw_action_row_set_subtitle(ADW_ACTION_ROW(row), es);
-    gtk_list_box_row_set_activatable(GTK_LIST_BOX_ROW(row), TRUE);
-    adw_action_row_add_prefix(ADW_ACTION_ROW(row),
-        gtk_image_new_from_icon_name(saved_offline ? "emblem-ok-symbolic"
-                                     : (item->is_online ? "network-wireless-symbolic" : "audio-x-generic-symbolic")));
-    adw_action_row_add_suffix(ADW_ACTION_ROW(row), gtk_image_new_from_icon_name("go-next-symbolic"));
-    g_free(sub); g_free(et); g_free(es);
 
+    GtkWidget *thumb = make_row_thumb(p, item->title, item->artist_or_sub);
+    GtkWidget *tl = gtk_label_new(item->title);
+    gtk_label_set_single_line_mode(GTK_LABEL(tl), TRUE);
+    gtk_label_set_ellipsize(GTK_LABEL(tl), PANGO_ELLIPSIZE_END);
+    gtk_widget_set_halign(tl, GTK_ALIGN_START);
+    gtk_widget_add_css_class(tl, "sur-row-title");
+
+    GtkWidget *sl = gtk_label_new(sub);
+    gtk_label_set_single_line_mode(GTK_LABEL(sl), TRUE);
+    gtk_label_set_ellipsize(GTK_LABEL(sl), PANGO_ELLIPSIZE_END);
+    gtk_widget_set_halign(sl, GTK_ALIGN_START);
+    gtk_widget_add_css_class(sl, "sur-row-sub");
+
+    GtkWidget *col = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+    gtk_widget_set_hexpand(col, TRUE);
+    gtk_widget_set_valign(col, GTK_ALIGN_CENTER);
+    gtk_box_append(GTK_BOX(col), tl);
+    gtk_box_append(GTK_BOX(col), sl);
+
+    GtkWidget *ico = gtk_image_new_from_icon_name(
+        saved_offline ? "emblem-ok-symbolic"
+                      : (item->is_online ? "network-wireless-symbolic" : "media-playback-start-symbolic"));
+    gtk_widget_set_valign(ico, GTK_ALIGN_CENTER);
+    if (saved_offline) gtk_widget_add_css_class(ico, "sur-accent-text");
+
+    GtkWidget *hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+    gtk_box_append(GTK_BOX(hbox), thumb);
+    gtk_box_append(GTK_BOX(hbox), col);
+    gtk_box_append(GTK_BOX(hbox), ico);
+
+    GtkWidget *btn = gtk_button_new();
+    gtk_button_set_child(GTK_BUTTON(btn), hbox);
+    gtk_widget_add_css_class(btn, "sur-track-card");
+
+    if (!item->is_online) {
+        SurFileMeta *cached = g_hash_table_lookup(p->file_meta_cache, item->path_or_url);
+        if (cached && cached->thumb) {
+            gtk_picture_set_paintable(GTK_PICTURE(thumb), GDK_PAINTABLE(cached->thumb));
+        }
+    }
+
+    g_free(sub);
     HistRowCtx *c = g_new(HistRowCtx, 1);
     c->p = p; c->item = sur_history_item_copy(item);
-    g_signal_connect_data(row, "activated", G_CALLBACK(on_hist_row_activated), c, hist_row_ctx_free, 0);
-    return row;
+    g_signal_connect_data(btn, "clicked", G_CALLBACK(on_hist_card_clicked), c, hist_row_ctx_free, 0);
+    return btn;
 }
 
 static void on_home_play_all(GtkButton *b, gpointer ud) {
@@ -1688,10 +1868,10 @@ static GtkWidget *build_hero_card(SurPlayer *p, guint dl_count) {
     gtk_widget_set_overflow(card, GTK_OVERFLOW_HIDDEN);
     gtk_widget_add_css_class(card, "sur-hero-card");
 
-    if (has_hero) {
-        GtkWidget *pic = gtk_picture_new_for_filename(p->personal_hero_path);
+    if (has_hero && p->hero_banner_texture) {
+        GtkWidget *pic = gtk_picture_new_for_paintable(GDK_PAINTABLE(p->hero_banner_texture));
         gtk_picture_set_content_fit(GTK_PICTURE(pic), GTK_CONTENT_FIT_COVER);
-        gtk_widget_set_size_request(pic, -1, 310);
+        gtk_widget_set_size_request(pic, -1, 294);
         gtk_overlay_set_child(GTK_OVERLAY(card), pic);
 
         GtkWidget *scrim = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
@@ -1709,7 +1889,7 @@ static GtkWidget *build_hero_card(SurPlayer *p, guint dl_count) {
 static void refresh_home(SurPlayer *p) {
     clear_box(p->home_box);
     GPtrArray *dls = sur_downloaded_list();
-    bool has_hero = p->personal_hero_path != NULL;
+    bool has_hero = p->hero_banner_texture != NULL;
 
     GtkWidget *outer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
     gtk_widget_set_margin_start(outer, 16);
@@ -1736,7 +1916,7 @@ static void refresh_home(SurPlayer *p) {
 
         GtkWidget *list = gtk_list_box_new();
         gtk_list_box_set_selection_mode(GTK_LIST_BOX(list), GTK_SELECTION_NONE);
-        gtk_widget_add_css_class(list, "boxed-list");
+        gtk_widget_add_css_class(list, "sur-cards-list");
         for (guint i = 0; i < dls->len; i++)
             gtk_list_box_append(GTK_LIST_BOX(list),
                 make_downloaded_row(p, g_ptr_array_index(dls, i), dls, (int)i));
@@ -1753,7 +1933,7 @@ static void refresh_home(SurPlayer *p) {
 
             GtkWidget *list = gtk_list_box_new();
             gtk_list_box_set_selection_mode(GTK_LIST_BOX(list), GTK_SELECTION_NONE);
-            gtk_widget_add_css_class(list, "boxed-list");
+            gtk_widget_add_css_class(list, "sur-cards-list");
             for (guint i = 0; i < items->len; i++)
                 gtk_list_box_append(GTK_LIST_BOX(list), make_history_row(p, g_ptr_array_index(items, i)));
             gtk_box_append(GTK_BOX(outer), list);
@@ -2534,7 +2714,9 @@ static SurPlayer *ensure_player(AdwApplication *app) {
     p->saved_map = sur_saved_map_load();
     p->dl_urls = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     p->personal_hero_path = sur_personal_hero_path();
+    p->hero_banner_texture = p->personal_hero_path ? sur_texture_from_file(p->personal_hero_path, 840, 630) : NULL;
     p->hero_fallback_art = sur_artwork_personal_hero();
+    p->file_meta_cache = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, (GDestroyNotify)sur_file_meta_free);
 
     GtkWidget *win = adw_application_window_new(GTK_APPLICATION(app));
     p->window = ADW_APPLICATION_WINDOW(win);
@@ -2554,7 +2736,7 @@ static SurPlayer *ensure_player(AdwApplication *app) {
     }
     GdkDisplay *disp = gdk_display_get_default();
     if (disp) gtk_style_context_add_provider_for_display(
-        disp, GTK_STYLE_PROVIDER(p->tint_provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
+        disp, GTK_STYLE_PROVIDER(p->tint_provider), GTK_STYLE_PROVIDER_PRIORITY_USER + 2);
 
     /* Header bar */
     p->home_btn = GTK_TOGGLE_BUTTON(gtk_toggle_button_new());
@@ -2851,7 +3033,7 @@ static SurPlayer *ensure_player(AdwApplication *app) {
     gtk_widget_add_css_class(GTK_WIDGET(p->hist_empty_lbl), "sur-subtitle");
     p->hist_list = GTK_LIST_BOX(gtk_list_box_new());
     gtk_list_box_set_selection_mode(p->hist_list, GTK_SELECTION_NONE);
-    gtk_widget_add_css_class(GTK_WIDGET(p->hist_list), "boxed-list");
+    gtk_widget_add_css_class(GTK_WIDGET(p->hist_list), "sur-cards-list");
     GtkWidget *hinner = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_box_append(GTK_BOX(hinner), GTK_WIDGET(p->hist_empty_lbl));
     gtk_box_append(GTK_BOX(hinner), GTK_WIDGET(p->hist_list));
@@ -3055,7 +3237,7 @@ static void on_startup(GApplication *app, gpointer ud) {
     GtkCssProvider *prov = gtk_css_provider_new();
     gtk_css_provider_load_from_string(prov, BASE_CSS);
     GdkDisplay *d = gdk_display_get_default();
-    if (d) gtk_style_context_add_provider_for_display(d, GTK_STYLE_PROVIDER(prov), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    if (d) gtk_style_context_add_provider_for_display(d, GTK_STYLE_PROVIDER(prov), GTK_STYLE_PROVIDER_PRIORITY_USER + 1);
     g_object_unref(prov);
 }
 

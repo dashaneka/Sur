@@ -1,5 +1,5 @@
 CC := gcc
-PKG := gtk4 libadwaita-1 gstreamer-1.0 gstreamer-tag-1.0
+PKG := gtk4 libadwaita-1 gstreamer-1.0 gstreamer-tag-1.0 gstreamer-pbutils-1.0
 CFLAGS_PKG := $(shell pkg-config --cflags $(PKG))
 LIBS_PKG := $(shell pkg-config --libs $(PKG)) -lm
 

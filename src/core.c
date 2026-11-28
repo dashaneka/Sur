@@ -11,6 +11,8 @@
 #include <time.h>
 
 #include <gtk/gtk.h>
+#include <gst/gst.h>
+#include <gst/pbutils/pbutils.h>
 
 /* ── Audio extensions (sorted ASCII lowercase for bsearch) ──────────────── */
 
@@ -1528,17 +1530,20 @@ char *sur_tint_css(const uint8_t accent[3], const uint8_t tint[3]) {
     double lum = 0.2126 * accent[0] + 0.7152 * accent[1] + 0.0722 * accent[2];
     const char *fg = lum > 135.0 ? "#0a0a0f" : "#ffffff";
     return g_strdup_printf(
-        ".sur-window.sur-tinted{background-image:radial-gradient(circle at 50%% 18%%,rgba(%u,%u,%u,0.36),rgba(10,10,15,0.99) 74%%);}"
-        ".sur-play-button,.sur-accent-btn{background-color:rgb(%u,%u,%u);color:%s;}"
-        ".sur-play-button:hover,.sur-accent-btn:hover{background-color:rgba(%u,%u,%u,0.9);}"
-        "scale.sur-seek highlight{background-color:rgb(%u,%u,%u);}"
-        "scale.sur-seek slider{background-color:rgb(%u,%u,%u);}"
-        ".sur-toggle-active,.sur-accent-text{color:rgb(%u,%u,%u);}"
-        ".sur-mini-bar{background-color:rgba(%u,%u,%u,0.34);}"
-        ".sur-mini-progress progress{background-color:rgb(%u,%u,%u);}",
+        "window.sur-window.sur-tinted{background-color:#0a0a0f;"
+        "background-image:radial-gradient(circle at 50%% 18%%,rgba(%u,%u,%u,0.38),rgba(10,10,15,0.99) 74%%);}"
+        "window.sur-window button.sur-play-button,window.sur-window button.sur-accent-btn{"
+        "background-color:rgb(%u,%u,%u);background-image:none;color:%s;border:none;box-shadow:0 6px 18px rgba(0,0,0,0.38);}"
+        "window.sur-window button.sur-play-button:hover,window.sur-window button.sur-accent-btn:hover{"
+        "background-color:rgba(%u,%u,%u,0.88);background-image:none;color:%s;border:none;}"
+        "window.sur-window scale.sur-seek highlight{background-color:rgb(%u,%u,%u);border:none;}"
+        "window.sur-window scale.sur-seek slider{background-color:rgb(%u,%u,%u);border:none;}"
+        "window.sur-window .sur-toggle-active,window.sur-window .sur-accent-text{color:rgb(%u,%u,%u);}"
+        "window.sur-window .sur-mini-bar{background-color:rgba(%u,%u,%u,0.38);background-image:none;}"
+        "window.sur-window progressbar.sur-mini-progress progress{background-color:rgb(%u,%u,%u);background-image:none;border:none;}",
         tint[0], tint[1], tint[2],
         accent[0], accent[1], accent[2], fg,
-        accent[0], accent[1], accent[2],
+        accent[0], accent[1], accent[2], fg,
         accent[0], accent[1], accent[2],
         accent[0], accent[1], accent[2],
         accent[0], accent[1], accent[2],
@@ -1745,22 +1750,156 @@ void sur_vinyl_palette_for_track(const char *title, const char *artist, SurVinyl
     *out = VINYL_PALETTES[any ? (h % G_N_ELEMENTS(VINYL_PALETTES)) : 0];
 }
 
+static GdkTexture *texture_from_pixbuf(GdkPixbuf *pb) {
+    if (!pb) return NULL;
+    GBytes *px = gdk_pixbuf_read_pixel_bytes(pb);
+    GdkTexture *tex = gdk_memory_texture_new(
+        gdk_pixbuf_get_width(pb), gdk_pixbuf_get_height(pb),
+        gdk_pixbuf_get_has_alpha(pb) ? GDK_MEMORY_R8G8B8A8 : GDK_MEMORY_R8G8B8,
+        px, (gsize)gdk_pixbuf_get_rowstride(pb));
+    g_bytes_unref(px);
+    return tex;
+}
+
+GdkTexture *sur_texture_from_file(const char *path, int max_w, int max_h) {
+    if (!path || !path[0]) return NULL;
+    GdkPixbuf *pb = (max_w > 0 && max_h > 0)
+        ? gdk_pixbuf_new_from_file_at_scale(path, max_w, max_h, TRUE, NULL)
+        : gdk_pixbuf_new_from_file(path, NULL);
+    if (!pb) return NULL;
+    GdkPixbuf *oriented = gdk_pixbuf_apply_embedded_orientation(pb);
+    g_object_unref(pb);
+    if (!oriented) return NULL;
+    GdkTexture *tex = texture_from_pixbuf(oriented);
+    g_object_unref(oriented);
+    return tex;
+}
+
 SurArtwork *sur_artwork_personal_hero(void) {
     char *hp = sur_personal_hero_path();
     if (!hp) return NULL;
-    char *data = NULL;
-    gsize len = 0;
-    SurArtwork *art = NULL;
-    if (g_file_get_contents(hp, &data, &len, NULL) && len > 0) {
-        GFile *f = g_file_new_for_path(hp);
-        char *uri = g_file_get_uri(f);
-        g_object_unref(f);
-        art = sur_artwork_from_bytes((const uint8_t *)data, len, uri);
-        g_free(uri);
-        g_free(data);
+    GdkPixbuf *pb = gdk_pixbuf_new_from_file(hp, NULL);
+    if (!pb) {
+        g_free(hp);
+        return NULL;
     }
+    GdkPixbuf *oriented = gdk_pixbuf_apply_embedded_orientation(pb);
+    g_object_unref(pb);
+    if (!oriented) {
+        g_free(hp);
+        return NULL;
+    }
+    int w = gdk_pixbuf_get_width(oriented);
+    int h = gdk_pixbuf_get_height(oriented);
+    int side = w < h ? w : h;
+    GdkPixbuf *sub = gdk_pixbuf_new_subpixbuf(oriented, (w - side) / 2, 0, side, side);
+    GdkPixbuf *scaled = side != 384
+        ? gdk_pixbuf_scale_simple(sub, 384, 384, GDK_INTERP_BILINEAR)
+        : g_object_ref(sub);
+    g_object_unref(sub);
+    g_object_unref(oriented);
+
+    GFile *f = g_file_new_for_path(hp);
+    char *uri = g_file_get_uri(f);
+    g_object_unref(f);
     g_free(hp);
+
+    SurArtwork *art = g_new0(SurArtwork, 1);
+    sur_extract_palette(scaled, art->accent, art->tint);
+    art->texture = texture_from_pixbuf(scaled);
+    art->art_uri = uri;
+    g_object_unref(scaled);
     return art;
+}
+
+void sur_file_meta_free(SurFileMeta *m) {
+    if (!m) return;
+    g_free(m->title);
+    g_free(m->artist);
+    g_clear_object(&m->thumb);
+    g_free(m);
+}
+
+static GdkTexture *square_thumb_from_bytes(const uint8_t *bytes, size_t len, int target_side) {
+    GdkPixbufLoader *loader = gdk_pixbuf_loader_new();
+    bool ok = gdk_pixbuf_loader_write(loader, bytes, len, NULL);
+    ok = gdk_pixbuf_loader_close(loader, NULL) && ok;
+    GdkPixbuf *pb = ok ? gdk_pixbuf_loader_get_pixbuf(loader) : NULL;
+    if (!pb) {
+        g_object_unref(loader);
+        return NULL;
+    }
+    GdkPixbuf *oriented = gdk_pixbuf_apply_embedded_orientation(pb);
+    g_object_unref(loader);
+    if (!oriented) return NULL;
+    int w = gdk_pixbuf_get_width(oriented);
+    int h = gdk_pixbuf_get_height(oriented);
+    if (w <= 0 || h <= 0) {
+        g_object_unref(oriented);
+        return NULL;
+    }
+    int side = w < h ? w : h;
+    GdkPixbuf *sub = gdk_pixbuf_new_subpixbuf(oriented, (w - side) / 2, (h - side) / 2, side, side);
+    GdkPixbuf *scaled = gdk_pixbuf_scale_simple(sub, target_side, target_side, GDK_INTERP_BILINEAR);
+    g_object_unref(sub);
+    g_object_unref(oriented);
+    if (!scaled) return NULL;
+    GdkTexture *tex = texture_from_pixbuf(scaled);
+    g_object_unref(scaled);
+    return tex;
+}
+
+SurFileMeta *sur_probe_audio_file(const char *path) {
+    if (!path || !g_file_test(path, G_FILE_TEST_IS_REGULAR)) return NULL;
+    if (!gst_is_initialized()) gst_init_check(NULL, NULL, NULL);
+
+    SurFileMeta *meta = g_new0(SurFileMeta, 1);
+    meta->duration_secs = -1;
+
+    GFile *f = g_file_new_for_path(path);
+    char *uri = g_file_get_uri(f);
+    g_object_unref(f);
+
+    GstDiscoverer *disc = gst_discoverer_new(3 * GST_SECOND, NULL);
+    if (disc) {
+        GstDiscovererInfo *info = gst_discoverer_discover_uri(disc, uri, NULL);
+        if (info) {
+            GstClockTime dur = gst_discoverer_info_get_duration(info);
+            if (GST_CLOCK_TIME_IS_VALID(dur) && dur > 0)
+                meta->duration_secs = (int64_t)(dur / GST_SECOND);
+            const GstTagList *tags = gst_discoverer_info_get_tags(info);
+            if (tags) {
+                char *val = NULL;
+                if (gst_tag_list_get_string(tags, GST_TAG_TITLE, &val) && val && val[0]) {
+                    g_strstrip(val);
+                    if (val[0]) meta->title = g_strdup(val);
+                }
+                g_clear_pointer(&val, g_free);
+                if (gst_tag_list_get_string(tags, GST_TAG_ARTIST, &val) && val && val[0]) {
+                    g_strstrip(val);
+                    if (val[0]) meta->artist = g_strdup(val);
+                }
+                g_clear_pointer(&val, g_free);
+
+                GstSample *sample = NULL;
+                if (!gst_tag_list_get_sample(tags, GST_TAG_IMAGE, &sample))
+                    gst_tag_list_get_sample(tags, GST_TAG_PREVIEW_IMAGE, &sample);
+                if (sample) {
+                    GstBuffer *buf = gst_sample_get_buffer(sample);
+                    GstMapInfo map;
+                    if (buf && gst_buffer_map(buf, &map, GST_MAP_READ)) {
+                        meta->thumb = square_thumb_from_bytes(map.data, map.size, 96);
+                        gst_buffer_unmap(buf, &map);
+                    }
+                    gst_sample_unref(sample);
+                }
+            }
+            gst_discoverer_info_unref(info);
+        }
+        g_object_unref(disc);
+    }
+    g_free(uri);
+    return meta;
 }
 
 static GdkPixbuf *load_scaled_vinyl_mask(int size) {
