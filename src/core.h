@@ -19,7 +19,9 @@ typedef enum {
 
 typedef struct {
     bool is_online;
+    bool is_downloaded;
     char *path_or_url;
+    char *page_url;
     char *thumbnail;
     char *title;
     char *artist;
@@ -62,6 +64,23 @@ typedef struct {
     char *codec;
     int64_t duration_secs;
 } SurResolvedStream;
+
+typedef struct {
+    int64_t time_ms;
+    char *text;
+} SurLyricsLine;
+
+typedef struct {
+    GPtrArray *synced; /* SurLyricsLine*, sorted ascending */
+    char *plain;       /* nullable plain lyrics fallback */
+} SurLyrics;
+
+typedef struct {
+    uint8_t center[3];
+    uint8_t edge[3];
+    uint8_t ink[3];
+    uint8_t tint[3];
+} SurVinylPalette;
 
 typedef struct {
     GdkTexture *texture;
@@ -111,7 +130,7 @@ SurTrack *sur_queue_jump_order(SurQueue *q, int order_pos);
 bool sur_queue_can_next(const SurQueue *q);
 bool sur_queue_can_prev(const SurQueue *q);
 
-/* History & Recent */
+/* History & Offline Saved Map */
 void sur_history_item_free(SurHistoryItem *item);
 SurHistoryItem *sur_history_item_copy(const SurHistoryItem *src);
 void sur_history_record_local(const char *path, const char *title, const char *artist);
@@ -123,7 +142,11 @@ GPtrArray *sur_history_parse(const char *text);
 char *sur_history_serialize(GPtrArray *items);
 void sur_history_prepend_file(const char *file_path, SurHistoryItem *entry);
 
-/* Online yt-dlp helpers */
+GHashTable *sur_saved_map_load(void);
+void sur_saved_map_record(const char *page_url, const char *local_path);
+char *sur_saved_map_resolve(const char *page_url);
+
+/* Online yt-dlp helpers & Auto-Radio */
 char *sur_find_yt_dlp(void);
 char *sur_download_dir(void);
 void sur_search_result_free(SurSearchResult *r);
@@ -133,8 +156,15 @@ SurResolvedStream *sur_parse_resolved_line(const char *line);
 GPtrArray *sur_online_search(const char *query, GCancellable *cancel, char **out_err);
 SurResolvedStream *sur_online_resolve(const char *page_url, GCancellable *cancel, char **out_err);
 char *sur_online_download(const char *page_url, const char *dest_dir, GCancellable *cancel, char **out_err);
+GPtrArray *sur_online_related(const char *page_url, GCancellable *cancel);
 
-/* Artwork & adaptive color palette */
+/* Synced Lyrics (LRCLIB) */
+void sur_lyrics_line_free(SurLyricsLine *l);
+void sur_lyrics_free(SurLyrics *ly);
+GPtrArray *sur_lyrics_parse_lrc(const char *lrc_text);
+SurLyrics *sur_lyrics_fetch(const char *title, const char *artist, int64_t duration_secs, GCancellable *cancel);
+
+/* Artwork, Personal Hero, Dynamic Vinyl & Adaptive Palette */
 void sur_artwork_free(SurArtwork *art);
 void sur_default_palette(uint8_t accent[3], uint8_t tint[3]);
 void sur_extract_palette(GdkPixbuf *pb, uint8_t accent[3], uint8_t tint[3]);
@@ -143,5 +173,12 @@ SurArtwork *sur_artwork_from_bytes(const uint8_t *bytes, size_t len, const char 
 char *sur_find_folder_cover(const char *audio_path);
 char *sur_cache_art_bytes(const uint8_t *bytes, size_t len);
 GBytes *sur_fetch_url_bytes(const char *url);
+
+char *sur_personal_hero_path(void);
+char *sur_default_vinyl_path(void);
+void sur_vinyl_palette_for_track(const char *title, const char *artist, SurVinylPalette *out);
+SurArtwork *sur_artwork_personal_hero(void);
+SurArtwork *sur_artwork_tinted_vinyl(const char *title, const char *artist);
+GdkTexture *sur_render_vinyl_badge_texture(const uint8_t ink[3], int size);
 
 #endif

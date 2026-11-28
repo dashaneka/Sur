@@ -14,6 +14,9 @@ make clean && make all
 
 install -Dm755 sur "$PREFIX/bin/sur"
 install -Dm644 "data/$APP_ID.svg" "$ICONS/scalable/apps/$APP_ID.svg"
+if [[ -f "data/sur_default_vinyl.webp" ]]; then
+    install -Dm644 "data/sur_default_vinyl.webp" "$PREFIX/share/sur/default_vinyl.webp"
+fi
 mkdir -p "$APPS"
 # Absolute path: the desktop session's PATH may not include ~/.local/bin.
 sed "s|^Exec=sur|Exec=$PREFIX/bin/sur|" "data/$APP_ID.desktop" > "$APPS/$APP_ID.desktop"

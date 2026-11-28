@@ -22,26 +22,51 @@
 #define SEEK_TIMEOUT_US 2000000
 
 static const char BASE_CSS[] =
-    ".sur-window{background-color:#1c1b22;}"
+    ".sur-window{background-color:#0a0a0f;color:#f3f2f8;"
+    "font-family:\"Anthropic Sans Display\",system-ui,sans-serif;}"
     "headerbar.sur-header{background:transparent;border-bottom:none;box-shadow:none;}"
-    ".sur-cover-frame{border-radius:16px;background-color:alpha(white,0.06);"
-    "box-shadow:0 12px 28px alpha(black,0.45);border:1px solid alpha(white,0.12);}"
-    ".sur-title{font-size:16px;font-weight:700;}"
+    ".sur-eyebrow{font-size:11px;font-weight:600;letter-spacing:1.2px;color:alpha(white,0.62);}"
+    ".sur-cover-frame{border-radius:20px;background-color:#151520;"
+    "box-shadow:0 14px 32px alpha(black,0.52);border:1px solid alpha(white,0.10);}"
+    ".sur-title{font-size:17px;font-weight:700;color:#ffffff;}"
     ".sur-subtitle{font-size:13px;color:alpha(white,0.68);}"
-    ".sur-badge{font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;"
-    "background-color:alpha(white,0.1);color:alpha(white,0.78);}"
-    ".sur-play-button{min-width:50px;min-height:50px;border-radius:999px;"
-    "box-shadow:0 6px 18px alpha(black,0.35);}"
-    ".sur-queue-sidebar{background-color:alpha(black,0.24);border-left:1px solid alpha(white,0.08);}"
-    ".sur-queue-list,.sur-online-list{background:transparent;}"
+    ".sur-badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;"
+    "background-color:alpha(white,0.11);color:alpha(white,0.82);}"
+    ".sur-play-button{min-width:54px;min-height:54px;border-radius:999px;"
+    "box-shadow:0 6px 20px alpha(black,0.42);}"
+    ".sur-accent-btn{border-radius:999px;font-weight:600;padding:8px 16px;}"
+    ".sur-frosted-btn{border-radius:999px;font-weight:600;padding:8px 16px;"
+    "background-color:rgba(27,27,41,0.84);color:#ffffff;border:1px solid alpha(white,0.14);}"
+    ".sur-frosted-btn:hover{background-color:rgba(38,38,56,0.92);}"
+    ".sur-hero-card{border-radius:22px;background-color:#12121b;"
+    "border:1px solid alpha(white,0.10);box-shadow:0 12px 30px alpha(black,0.45);}"
+    ".sur-hero-scrim{background-image:linear-gradient(to bottom,"
+    "rgba(12,12,20,0.0) 0%,rgba(12,12,20,0.12) 44%,rgba(12,12,20,0.78) 64%,"
+    "rgba(12,12,20,0.95) 82%,rgba(12,12,20,0.98) 100%);}"
+    ".sur-hero-title{font-size:20px;font-weight:700;color:#ffffff;}"
+    ".sur-hero-sub{font-size:12.5px;color:#e0ddea;}"
+    ".sur-queue-sidebar{background-color:rgba(12,12,18,0.94);border-left:1px solid alpha(white,0.08);}"
+    ".sur-queue-list,.sur-online-list,.sur-lyrics-list{background:transparent;}"
     ".sur-queue-row{border-radius:10px;padding:6px 8px;}"
     ".sur-queue-row.sur-active{background-color:alpha(white,0.12);}"
-    ".sur-online-row{border-radius:12px;background-color:alpha(white,0.05);"
-    "border:1px solid alpha(white,0.08);padding:8px 10px;}"
+    ".sur-online-row{border-radius:14px;background-color:#14141e;"
+    "border:1px solid alpha(white,0.07);padding:8px 10px;}"
     ".sur-time{font-size:12px;color:alpha(white,0.58);}"
-    ".sur-save-overlay{min-width:32px;min-height:32px;border-radius:999px;"
-    "background-color:alpha(#1e1d26,0.92);border:1px solid alpha(white,0.2);"
-    "box-shadow:0 4px 12px alpha(black,0.4);}";
+    ".sur-save-overlay{min-width:34px;min-height:34px;border-radius:999px;"
+    "background-color:rgba(14,14,22,0.88);border:1px solid alpha(white,0.18);"
+    "box-shadow:0 4px 12px alpha(black,0.45);}"
+    "scale.sur-seek trough{min-height:4px;border-radius:999px;background-color:alpha(white,0.16);}"
+    "scale.sur-seek slider{min-width:13px;min-height:13px;border-radius:999px;}"
+    ".sur-lyrics-panel{border-radius:20px;background-color:rgba(8,8,14,0.56);"
+    "border:1px solid alpha(white,0.08);}"
+    ".sur-lyric-line{font-size:14px;font-weight:500;color:alpha(white,0.44);padding:5px 10px;border-radius:8px;}"
+    ".sur-lyric-line.sur-lyric-active{font-size:16.5px;font-weight:700;color:#ffffff;}"
+    ".sur-mini-bar{border-radius:16px;border:1px solid alpha(white,0.09);"
+    "box-shadow:0 8px 22px alpha(black,0.45);}"
+    ".sur-mini-thumb{border-radius:9px;background-color:#1f1e2d;}"
+    ".sur-mini-progress trough{min-height:2.5px;border-radius:0;background-color:alpha(white,0.10);}"
+    ".sur-mini-progress progress{min-height:2.5px;border-radius:0;}"
+    ".sur-radio-pill{font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;}";
 
 struct SurPlayer {
     gint refcount;
@@ -57,16 +82,22 @@ struct SurPlayer {
     AdwOverlaySplitView *split;
     GtkStack *stack;
 
+    /* Header buttons */
+    GtkToggleButton *home_btn;
     GtkToggleButton *search_btn;
     GtkToggleButton *history_btn;
+    GtkToggleButton *lyrics_btn;
+    GtkMenuButton *sleep_btn;
     GtkToggleButton *queue_btn;
     GtkMenuButton *volume_btn;
     GtkScale *volume_scale;
     GtkButton *mute_btn;
+    GtkLabel *sleep_status_lbl;
+    GtkButton *sleep_off_btn;
 
-    /* Start screen */
+    /* Start / Home screen */
     GtkBox *home_box;
-    AdwStatusPage *start_page;
+    GtkScrolledWindow *home_scroll;
 
     /* History / Downloaded view */
     GtkToggleButton *hist_recent_tab;
@@ -77,6 +108,8 @@ struct SurPlayer {
     GtkListBox *hist_list;
 
     /* Now playing */
+    GtkLabel *eyebrow_lbl;
+    GtkStack *stage_stack; /* "cover" vs "lyrics" */
     GtkStack *cover_stack;
     GtkPicture *cover_picture;
     GtkButton *save_stream_btn;
@@ -93,15 +126,51 @@ struct SurPlayer {
     GtkButton *next_btn;
     GtkButton *repeat_btn;
 
-    /* Queue */
+    /* Lyrics panel */
+    GtkStack *lyrics_state_stack; /* "loading", "synced", "plain", "empty" */
+    GtkScrolledWindow *lyrics_scroll;
+    GtkListBox *lyrics_list;
+    GtkLabel *lyrics_plain_lbl;
+    SurLyrics *lyrics_data;
+    GPtrArray *lyric_row_labels; /* GtkWidget* (unowned children of lyrics_list) */
+    int active_lyric_idx;
+    bool lyrics_fetched_for_track;
+    GCancellable *lyrics_cancel;
+
+    /* Mini-player bar */
+    GtkWidget *mini_revealer;
+    GtkPicture *mini_art;
+    GtkLabel *mini_title;
+    GtkLabel *mini_sub;
+    GtkButton *mini_play_btn;
+    GtkProgressBar *mini_progress;
+
+    /* Queue & Auto-Radio */
     GtkLabel *queue_count_lbl;
+    GtkToggleButton *radio_toggle;
     GtkListBox *queue_list;
+    bool radio_enabled;
+    bool radio_fetching;
+    GCancellable *radio_cancel;
 
     /* Online */
     GtkSearchEntry *search_entry;
     GtkSpinner *online_spinner;
     GtkLabel *online_status;
     GtkListBox *online_list;
+
+    /* Sleep Timer */
+    bool sleep_active;
+    bool sleep_end_of_track;
+    gint64 sleep_end_us; /* monotonic target time */
+    double pre_fade_volume;
+    bool sleep_fading;
+
+    /* Personal hero / fallback art */
+    char *personal_hero_path;
+    SurArtwork *hero_fallback_art;
+    uint8_t cur_accent[3];
+    uint8_t cur_tint[3];
 
     /* Runtime state */
     SurQueue queue;
@@ -122,7 +191,7 @@ struct SurPlayer {
     GCancellable *scan_cancel;
     GCancellable *search_cancel;
     GCancellable *resolve_cancel;
-    GHashTable *saved_urls;
+    GHashTable *saved_map; /* page_url -> local_path */
     GHashTable *dl_urls;
     GPtrArray *online_results;
 };
@@ -138,7 +207,11 @@ static void player_unref(SurPlayer *p) {
     if (!p) return;
     if (g_atomic_int_dec_and_test(&p->refcount)) {
         g_clear_pointer(&p->art_uri, g_free);
-        g_clear_pointer(&p->saved_urls, g_hash_table_unref);
+        g_clear_pointer(&p->personal_hero_path, g_free);
+        g_clear_pointer(&p->hero_fallback_art, sur_artwork_free);
+        g_clear_pointer(&p->lyrics_data, sur_lyrics_free);
+        g_clear_pointer(&p->lyric_row_labels, g_ptr_array_unref);
+        g_clear_pointer(&p->saved_map, g_hash_table_unref);
         g_clear_pointer(&p->dl_urls, g_hash_table_unref);
         g_clear_pointer(&p->online_results, g_ptr_array_unref);
         sur_queue_clear(&p->queue);
@@ -156,6 +229,9 @@ static void sync_metadata_ui(SurPlayer *p);
 static void sync_active_view(SurPlayer *p);
 static void open_files(SurPlayer *p, GFile **files, int n_files);
 static void download_online(SurPlayer *p, const char *page_url, const char *title);
+static void fetch_lyrics_for_current(SurPlayer *p);
+static void maybe_fetch_radio(SurPlayer *p, bool auto_advance_when_done);
+static void update_sleep_ui(SurPlayer *p);
 
 /* ── Helpers ────────────────────────────────────────────────────────────── */
 
@@ -204,6 +280,8 @@ static void mpris_notify(SurPlayer *p, const char *const *props) {
 }
 
 static void close_overlays(SurPlayer *p) {
+    if (gtk_toggle_button_get_active(p->home_btn))
+        gtk_toggle_button_set_active(p->home_btn, FALSE);
     if (gtk_toggle_button_get_active(p->search_btn))
         gtk_toggle_button_set_active(p->search_btn, FALSE);
     if (gtk_toggle_button_get_active(p->history_btn))
@@ -211,6 +289,14 @@ static void close_overlays(SurPlayer *p) {
 }
 
 static bool has_track(const SurPlayer *p) { return p->queue.tracks && p->queue.tracks->len > 0; }
+
+static void apply_palette_css(SurPlayer *p, const uint8_t acc[3], const uint8_t tint[3]) {
+    memcpy(p->cur_accent, acc, 3);
+    memcpy(p->cur_tint, tint, 3);
+    char *css = sur_tint_css(acc, tint);
+    gtk_css_provider_load_from_string(p->tint_provider, css);
+    g_free(css);
+}
 
 static bool seek_pending(const SurPlayer *p) {
     gint64 now = g_get_monotonic_time();
@@ -292,8 +378,9 @@ static void set_playing(SurPlayer *p, bool playing) {
             return;
         }
     }
-    gtk_button_set_icon_name(p->play_btn, playing ? "media-playback-pause-symbolic"
-                                                  : "media-playback-start-symbolic");
+    const char *icon = playing ? "media-playback-pause-symbolic" : "media-playback-start-symbolic";
+    gtk_button_set_icon_name(p->play_btn, icon);
+    gtk_button_set_icon_name(p->mini_play_btn, icon);
     gtk_widget_set_tooltip_text(GTK_WIDGET(p->play_btn), playing ? "Pause (Space)" : "Play (Space)");
     const char *props[] = {"PlaybackStatus", NULL};
     mpris_notify(p, props);
@@ -303,7 +390,9 @@ static void stop_playback(SurPlayer *p) {
     p->playing = false;
     if (p->playbin) gst_element_set_state(p->playbin, GST_STATE_READY);
     gtk_button_set_icon_name(p->play_btn, "media-playback-start-symbolic");
+    gtk_button_set_icon_name(p->mini_play_btn, "media-playback-start-symbolic");
     gtk_range_set_value(GTK_RANGE(p->seek_scale), 0.0);
+    gtk_progress_bar_set_fraction(p->mini_progress, 0.0);
     gtk_label_set_label(p->pos_lbl, "0:00");
     const char *props[] = {"PlaybackStatus", NULL};
     mpris_notify(p, props);
@@ -315,12 +404,265 @@ static void apply_artwork(SurPlayer *p, SurArtwork *art, bool embedded) {
     g_free(p->art_uri);
     p->art_uri = g_strdup(art->art_uri);
     gtk_picture_set_paintable(p->cover_picture, GDK_PAINTABLE(art->texture));
+    gtk_picture_set_paintable(p->mini_art, GDK_PAINTABLE(art->texture));
     gtk_stack_set_visible_child_name(p->cover_stack, "art");
-    char *css = sur_tint_css(art->accent, art->tint);
-    gtk_css_provider_load_from_string(p->tint_provider, css);
-    g_free(css);
+    apply_palette_css(p, art->accent, art->tint);
     const char *props[] = {"Metadata", NULL};
     mpris_notify(p, props);
+}
+
+static void apply_fallback_artwork(SurPlayer *p, const SurTrack *t) {
+    if (p->hero_fallback_art) {
+        apply_artwork(p, p->hero_fallback_art, false);
+        return;
+    }
+    SurArtwork *vinyl = sur_artwork_tinted_vinyl(t ? t->title : NULL, t ? t->artist : NULL);
+    if (vinyl) {
+        apply_artwork(p, vinyl, false);
+        sur_artwork_free(vinyl);
+        return;
+    }
+    gtk_stack_set_visible_child_name(p->cover_stack, "placeholder");
+    gtk_picture_set_paintable(p->cover_picture, NULL);
+    gtk_picture_set_paintable(p->mini_art, NULL);
+    uint8_t acc[3], tint[3];
+    sur_default_palette(acc, tint);
+    apply_palette_css(p, acc, tint);
+}
+
+/* ── Sleep Timer ────────────────────────────────────────────────────────── */
+
+static void cancel_sleep_timer(SurPlayer *p, bool show_toast) {
+    if (p->sleep_fading && p->playbin) {
+        double v = p->pre_fade_volume;
+        g_object_set(p->playbin, "volume", v * v * v, NULL);
+    }
+    p->sleep_active = false;
+    p->sleep_end_of_track = false;
+    p->sleep_end_us = 0;
+    p->sleep_fading = false;
+    update_sleep_ui(p);
+    sync_metadata_ui(p);
+    if (show_toast) announce(p, "Sleep timer turned off");
+}
+
+static void set_sleep_minutes(SurPlayer *p, int mins) {
+    p->sleep_active = true;
+    p->sleep_end_of_track = false;
+    p->sleep_end_us = g_get_monotonic_time() + (gint64)mins * 60LL * 1000000LL;
+    p->sleep_fading = false;
+    update_sleep_ui(p);
+    sync_metadata_ui(p);
+    char msg[64];
+    snprintf(msg, sizeof(msg), "Sleep timer set for %d minutes", mins);
+    announce(p, msg);
+}
+
+static void set_sleep_end_of_track(SurPlayer *p) {
+    p->sleep_active = true;
+    p->sleep_end_of_track = true;
+    p->sleep_end_us = 0;
+    p->sleep_fading = false;
+    update_sleep_ui(p);
+    sync_metadata_ui(p);
+    announce(p, "Will pause at end of current track");
+}
+
+static void update_sleep_ui(SurPlayer *p) {
+    if (p->sleep_active) {
+        gtk_widget_add_css_class(GTK_WIDGET(p->sleep_btn), "sur-toggle-active");
+        gtk_widget_set_visible(GTK_WIDGET(p->sleep_off_btn), TRUE);
+        if (p->sleep_end_of_track) {
+            gtk_label_set_label(p->sleep_status_lbl, "Pausing at end of track");
+        } else {
+            gint64 rem_s = (p->sleep_end_us - g_get_monotonic_time() + 999999LL) / 1000000LL;
+            if (rem_s < 0) rem_s = 0;
+            char tb[32], msg[64];
+            sur_format_time(rem_s, tb, sizeof(tb));
+            snprintf(msg, sizeof(msg), "Pausing in %s (fade-out)", tb);
+            gtk_label_set_label(p->sleep_status_lbl, msg);
+        }
+        gtk_widget_set_visible(GTK_WIDGET(p->sleep_status_lbl), TRUE);
+    } else {
+        gtk_widget_remove_css_class(GTK_WIDGET(p->sleep_btn), "sur-toggle-active");
+        gtk_widget_set_visible(GTK_WIDGET(p->sleep_off_btn), FALSE);
+        gtk_widget_set_visible(GTK_WIDGET(p->sleep_status_lbl), FALSE);
+    }
+}
+
+static void tick_sleep_timer(SurPlayer *p) {
+    if (!p->sleep_active || p->sleep_end_of_track) return;
+    gint64 rem_us = p->sleep_end_us - g_get_monotonic_time();
+    if (rem_us <= 0) {
+        double restore_v = p->sleep_fading ? p->pre_fade_volume
+                                           : gtk_range_get_value(GTK_RANGE(p->volume_scale));
+        p->sleep_active = false;
+        p->sleep_fading = false;
+        set_playing(p, false);
+        if (p->playbin) g_object_set(p->playbin, "volume", restore_v * restore_v * restore_v, NULL);
+        update_sleep_ui(p);
+        sync_metadata_ui(p);
+        announce(p, "Sleep timer paused playback");
+        return;
+    }
+    if (rem_us <= 3000000LL && p->playing && p->playbin) {
+        if (!p->sleep_fading) {
+            p->sleep_fading = true;
+            p->pre_fade_volume = gtk_range_get_value(GTK_RANGE(p->volume_scale));
+        }
+        double frac = (double)rem_us / 3000000.0;
+        double base = p->pre_fade_volume * p->pre_fade_volume * p->pre_fade_volume;
+        g_object_set(p->playbin, "volume", base * frac, NULL);
+    }
+    update_sleep_ui(p);
+    sync_metadata_ui(p);
+}
+
+/* ── Synced Lyrics Engine & UI ──────────────────────────────────────────── */
+
+typedef struct {
+    SurPlayer *p;
+    int64_t time_ms;
+} LyricSeekCtx;
+
+static void free_closure(gpointer d, GClosure *cl) { (void)cl; g_free(d); }
+
+static void on_lyric_row_clicked(GtkButton *b, gpointer ud) {
+    (void)b;
+    LyricSeekCtx *c = ud;
+    if (c->p && !c->p->stopped) jump_to(c->p, (double)c->time_ms / 1000.0);
+}
+
+static void clear_lyrics_state(SurPlayer *p) {
+    if (p->lyrics_cancel) {
+        g_cancellable_cancel(p->lyrics_cancel);
+        g_clear_object(&p->lyrics_cancel);
+    }
+    g_clear_pointer(&p->lyrics_data, sur_lyrics_free);
+    if (p->lyric_row_labels) g_ptr_array_set_size(p->lyric_row_labels, 0);
+    clear_listbox(p->lyrics_list);
+    p->active_lyric_idx = -1;
+    p->lyrics_fetched_for_track = false;
+    gtk_stack_set_visible_child_name(p->lyrics_state_stack, "empty");
+}
+
+static void sync_active_lyric_line(SurPlayer *p, double pos_secs) {
+    if (!p->lyrics_data || !p->lyrics_data->synced || p->lyrics_data->synced->len == 0) return;
+    if (!p->lyric_row_labels || p->lyric_row_labels->len != p->lyrics_data->synced->len) return;
+
+    int64_t pos_ms = (int64_t)(pos_secs * 1000.0) + 250;
+    int idx = 0;
+    for (guint i = 0; i < p->lyrics_data->synced->len; i++) {
+        SurLyricsLine *ln = g_ptr_array_index(p->lyrics_data->synced, i);
+        if (ln->time_ms <= pos_ms) idx = (int)i;
+        else break;
+    }
+    if (idx == p->active_lyric_idx) return;
+    if (p->active_lyric_idx >= 0 && (guint)p->active_lyric_idx < p->lyric_row_labels->len) {
+        GtkWidget *old_w = g_ptr_array_index(p->lyric_row_labels, (guint)p->active_lyric_idx);
+        gtk_widget_remove_css_class(old_w, "sur-lyric-active");
+    }
+    p->active_lyric_idx = idx;
+    GtkWidget *cur_w = g_ptr_array_index(p->lyric_row_labels, (guint)idx);
+    gtk_widget_add_css_class(cur_w, "sur-lyric-active");
+
+    /* Smoothly center the active lyric row inside the scrolled window */
+    GtkAdjustment *vadj = gtk_scrolled_window_get_vadjustment(p->lyrics_scroll);
+    if (vadj && p->lyrics_data->synced->len > 1) {
+        double upper = gtk_adjustment_get_upper(vadj);
+        double page = gtk_adjustment_get_page_size(vadj);
+        if (upper > page) {
+            double frac = (double)idx / (double)(p->lyrics_data->synced->len - 1);
+            double target = frac * (upper - page);
+            gtk_adjustment_set_value(vadj, target);
+        }
+    }
+}
+
+typedef struct {
+    SurPlayer *player;
+    uint64_t gen;
+    char *title;
+    char *artist;
+    int64_t duration_secs;
+} LyricsReqCtx;
+
+static void lyrics_req_free(gpointer d) {
+    LyricsReqCtx *c = d;
+    player_unref(c->player);
+    g_free(c->title);
+    g_free(c->artist);
+    g_free(c);
+}
+
+static void lyrics_worker(GTask *task, gpointer src, gpointer td, GCancellable *c) {
+    (void)src;
+    LyricsReqCtx *ctx = td;
+    SurLyrics *ly = sur_lyrics_fetch(ctx->title, ctx->artist, ctx->duration_secs, c);
+    g_task_return_pointer(task, ly, (GDestroyNotify)sur_lyrics_free);
+}
+
+static void lyrics_done(GObject *src, GAsyncResult *res, gpointer ud) {
+    (void)src;
+    LyricsReqCtx *ctx = ud;
+    SurLyrics *ly = g_task_propagate_pointer(G_TASK(res), NULL);
+    SurPlayer *p = ctx->player;
+    if (p->stopped || p->track_gen != ctx->gen) {
+        sur_lyrics_free(ly);
+        return;
+    }
+    g_clear_object(&p->lyrics_cancel);
+    g_clear_pointer(&p->lyrics_data, sur_lyrics_free);
+    p->lyrics_data = ly;
+    p->lyrics_fetched_for_track = true;
+    clear_listbox(p->lyrics_list);
+    g_ptr_array_set_size(p->lyric_row_labels, 0);
+    p->active_lyric_idx = -1;
+
+    if (ly && ly->synced && ly->synced->len > 0) {
+        for (guint i = 0; i < ly->synced->len; i++) {
+            SurLyricsLine *ln = g_ptr_array_index(ly->synced, i);
+            GtkWidget *lbl = gtk_label_new(ln->text);
+            gtk_label_set_wrap(GTK_LABEL(lbl), TRUE);
+            gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
+            gtk_widget_set_hexpand(lbl, TRUE);
+            gtk_widget_add_css_class(lbl, "sur-lyric-line");
+
+            GtkWidget *btn = gtk_button_new();
+            gtk_button_set_child(GTK_BUTTON(btn), lbl);
+            gtk_widget_add_css_class(btn, "flat");
+            LyricSeekCtx *sc = g_new(LyricSeekCtx, 1);
+            sc->p = p;
+            sc->time_ms = ln->time_ms;
+            g_signal_connect_data(btn, "clicked", G_CALLBACK(on_lyric_row_clicked), sc, free_closure, 0);
+            gtk_list_box_append(p->lyrics_list, btn);
+            g_ptr_array_add(p->lyric_row_labels, lbl);
+        }
+        gtk_stack_set_visible_child_name(p->lyrics_state_stack, "synced");
+        sync_active_lyric_line(p, current_position(p));
+    } else if (ly && ly->plain && ly->plain[0]) {
+        gtk_label_set_label(p->lyrics_plain_lbl, ly->plain);
+        gtk_stack_set_visible_child_name(p->lyrics_state_stack, "plain");
+    } else {
+        gtk_stack_set_visible_child_name(p->lyrics_state_stack, "empty");
+    }
+}
+
+static void fetch_lyrics_for_current(SurPlayer *p) {
+    SurTrack *t = sur_queue_current(&p->queue);
+    if (!t || p->lyrics_fetched_for_track || p->lyrics_cancel) return;
+    gtk_stack_set_visible_child_name(p->lyrics_state_stack, "loading");
+    p->lyrics_cancel = g_cancellable_new();
+    LyricsReqCtx *ctx = g_new0(LyricsReqCtx, 1);
+    ctx->player = player_ref(p);
+    ctx->gen = p->track_gen;
+    ctx->title = g_strdup(t->title);
+    ctx->artist = g_strdup(t->artist ? t->artist : "");
+    ctx->duration_secs = p->duration_ns > 0 ? (p->duration_ns / GST_SECOND) : t->duration_secs;
+    GTask *task = g_task_new(NULL, p->lyrics_cancel, lyrics_done, ctx);
+    g_task_set_task_data(task, ctx, lyrics_req_free);
+    g_task_run_in_thread(task, lyrics_worker);
+    g_object_unref(task);
 }
 
 /* ── Lazy GStreamer Initialization ──────────────────────────────────────── */
@@ -431,12 +773,37 @@ static gboolean on_gst_bus(GstBus *bus, GstMessage *msg, gpointer ud) {
             break;
         }
         case GST_MESSAGE_EOS:
+            if (p->sleep_active && p->sleep_end_of_track) {
+                p->sleep_active = false;
+                p->sleep_end_of_track = false;
+                set_playing(p, false);
+                seek_to(p, 0.0);
+                gtk_range_set_value(GTK_RANGE(p->seek_scale), 0.0);
+                gtk_progress_bar_set_fraction(p->mini_progress, 0.0);
+                gtk_label_set_label(p->pos_lbl, "0:00");
+                update_sleep_ui(p);
+                sync_metadata_ui(p);
+                announce(p, "Sleep timer paused at end of track");
+                break;
+            }
             if (sur_queue_advance(&p->queue, false)) {
                 play_current(p);
+            } else if (p->radio_enabled) {
+                SurTrack *cur = sur_queue_current(&p->queue);
+                if (cur && cur->page_url && cur->page_url[0]) {
+                    maybe_fetch_radio(p, true);
+                } else {
+                    set_playing(p, false);
+                    seek_to(p, 0.0);
+                    gtk_range_set_value(GTK_RANGE(p->seek_scale), 0.0);
+                    gtk_progress_bar_set_fraction(p->mini_progress, 0.0);
+                    gtk_label_set_label(p->pos_lbl, "0:00");
+                }
             } else {
                 set_playing(p, false);
                 seek_to(p, 0.0);
                 gtk_range_set_value(GTK_RANGE(p->seek_scale), 0.0);
+                gtk_progress_bar_set_fraction(p->mini_progress, 0.0);
                 gtk_label_set_label(p->pos_lbl, "0:00");
             }
             break;
@@ -468,6 +835,7 @@ static gboolean on_gst_bus(GstBus *bus, GstMessage *msg, gpointer ud) {
 static gboolean on_tick(gpointer ud) {
     SurPlayer *p = ud;
     if (p->stopped) return G_SOURCE_REMOVE;
+    tick_sleep_timer(p);
     if (!p->playbin) return G_SOURCE_CONTINUE;
     if (p->duration_ns < 0) {
         gint64 dur = 0;
@@ -477,10 +845,20 @@ static gboolean on_tick(gpointer ud) {
     if (!seek_pending(p)) {
         gint64 pos = 0;
         if (gst_element_query_position(p->playbin, GST_FORMAT_TIME, &pos) && pos >= 0) {
-            gtk_range_set_value(GTK_RANGE(p->seek_scale), (double)pos / 1e9);
+            double pos_s = (double)pos / 1e9;
+            gtk_range_set_value(GTK_RANGE(p->seek_scale), pos_s);
+            if (p->duration_ns > 0) {
+                double frac = (double)pos / (double)p->duration_ns;
+                if (frac < 0.0) frac = 0.0;
+                if (frac > 1.0) frac = 1.0;
+                gtk_progress_bar_set_fraction(p->mini_progress, frac);
+            }
             char buf[32];
             sur_format_time(pos / GST_SECOND, buf, sizeof(buf));
             gtk_label_set_label(p->pos_lbl, buf);
+            if (gtk_toggle_button_get_active(p->lyrics_btn)) {
+                sync_active_lyric_line(p, pos_s);
+            }
         }
     }
     return G_SOURCE_CONTINUE;
@@ -514,13 +892,14 @@ static bool ensure_gst(SurPlayer *p) {
     return true;
 }
 
-/* ── Async Cover Art, Stream Resolution, Search, Download ───────────────── */
+/* ── Async Cover Art, Stream Resolution, Auto-Radio, Search, Download ───── */
 
 typedef struct {
     SurPlayer *player;
     uint64_t gen;
     char *arg;
     char *fallback_thumb;
+    bool flag;
 } AsyncCtx;
 
 static void async_ctx_free(gpointer d) {
@@ -612,6 +991,76 @@ static void remote_art_done(GObject *src, GAsyncResult *res, gpointer ud) {
     art_bytes_free(ab);
 }
 
+static void radio_worker(GTask *task, gpointer src, gpointer td, GCancellable *c) {
+    (void)src;
+    AsyncCtx *ctx = td;
+    GPtrArray *rel = sur_online_related(ctx->arg, c);
+    g_task_return_pointer(task, rel, (GDestroyNotify)g_ptr_array_unref);
+}
+
+static void radio_done(GObject *src, GAsyncResult *res, gpointer ud) {
+    (void)src;
+    AsyncCtx *ctx = ud;
+    GPtrArray *rel = g_task_propagate_pointer(G_TASK(res), NULL);
+    SurPlayer *p = ctx->player;
+    p->radio_fetching = false;
+    g_clear_object(&p->radio_cancel);
+    if (!rel || p->stopped || !p->radio_enabled) {
+        g_clear_pointer(&rel, g_ptr_array_unref);
+        return;
+    }
+
+    int added = 0;
+    for (guint i = 0; i < rel->len && added < 8; i++) {
+        SurSearchResult *r = g_ptr_array_index(rel, i);
+        bool exists = false;
+        for (guint j = 0; j < p->queue.tracks->len; j++) {
+            SurTrack *qt = g_ptr_array_index(p->queue.tracks, j);
+            if ((qt->page_url && r->page_url && strcmp(qt->page_url, r->page_url) == 0) ||
+                (qt->path_or_url && r->page_url && strcmp(qt->path_or_url, r->page_url) == 0)) {
+                exists = true;
+                break;
+            }
+        }
+        if (!exists && r->page_url) {
+            sur_queue_append(&p->queue,
+                sur_track_new_online(r->page_url, r->title, r->artist, r->duration_secs, r->thumbnail));
+            added++;
+        }
+    }
+    g_ptr_array_unref(rel);
+    if (added > 0) {
+        rebuild_queue_ui(p);
+        if (ctx->flag && sur_queue_advance(&p->queue, true)) {
+            play_current(p);
+        }
+    } else if (ctx->flag) {
+        set_playing(p, false);
+    }
+}
+
+static void maybe_fetch_radio(SurPlayer *p, bool auto_advance_when_done) {
+    if (!p->radio_enabled || p->radio_fetching) return;
+    SurTrack *cur = sur_queue_current(&p->queue);
+    if (!cur || !cur->page_url || !cur->page_url[0]) return;
+    /* Only fetch when near the end of the queue */
+    if (!auto_advance_when_done && p->queue.order &&
+        (guint)(p->queue.pos + 2) < p->queue.order->len) {
+        return;
+    }
+    p->radio_fetching = true;
+    p->radio_cancel = g_cancellable_new();
+    AsyncCtx *ac = g_new0(AsyncCtx, 1);
+    ac->player = player_ref(p);
+    ac->gen = p->track_gen;
+    ac->arg = g_strdup(cur->page_url);
+    ac->flag = auto_advance_when_done;
+    GTask *task = g_task_new(NULL, p->radio_cancel, radio_done, ac);
+    g_task_set_task_data(task, ac, async_ctx_free);
+    g_task_run_in_thread(task, radio_worker);
+    g_object_unref(task);
+}
+
 static void start_stream_uri(SurPlayer *p, const char *uri) {
     if (!ensure_gst(p)) return;
     g_object_set(p->playbin, "uri", uri, NULL);
@@ -679,6 +1128,10 @@ static void resolve_done(GObject *src, GAsyncResult *res, gpointer ud) {
             g_task_run_in_thread(t, remote_art_worker);
             g_object_unref(t);
         }
+        if (gtk_toggle_button_get_active(p->lyrics_btn)) {
+            fetch_lyrics_for_current(p);
+        }
+        maybe_fetch_radio(p, false);
     } else {
         char *m = g_strdup_printf("Stream failed: %s", out->err ? out->err : "unknown");
         announce(p, m);
@@ -692,24 +1145,34 @@ static void resolve_done(GObject *src, GAsyncResult *res, gpointer ud) {
 
 static void update_nav_buttons(SurPlayer *p) {
     gtk_widget_set_sensitive(GTK_WIDGET(p->prev_btn), sur_queue_can_prev(&p->queue) || has_track(p));
-    gtk_widget_set_sensitive(GTK_WIDGET(p->next_btn), sur_queue_can_next(&p->queue));
+    bool can_n = sur_queue_can_next(&p->queue);
+    SurTrack *cur = sur_queue_current(&p->queue);
+    if (!can_n && p->radio_enabled && cur && cur->page_url && cur->page_url[0]) can_n = true;
+    gtk_widget_set_sensitive(GTK_WIDGET(p->next_btn), can_n);
 }
 
 static void sync_active_view(SurPlayer *p) {
+    bool show_mini = false;
     if (gtk_toggle_button_get_active(p->search_btn)) {
         gtk_widget_remove_css_class(GTK_WIDGET(p->window), "sur-tinted");
         gtk_stack_set_visible_child_name(p->stack, "online");
         gtk_widget_grab_focus(GTK_WIDGET(p->search_entry));
+        show_mini = has_track(p);
     } else if (gtk_toggle_button_get_active(p->history_btn)) {
         gtk_widget_remove_css_class(GTK_WIDGET(p->window), "sur-tinted");
         gtk_stack_set_visible_child_name(p->stack, "history");
-    } else if (has_track(p)) {
-        gtk_widget_add_css_class(GTK_WIDGET(p->window), "sur-tinted");
-        gtk_stack_set_visible_child_name(p->stack, "playing");
-    } else {
+        show_mini = has_track(p);
+    } else if (gtk_toggle_button_get_active(p->home_btn) || !has_track(p)) {
         gtk_widget_remove_css_class(GTK_WIDGET(p->window), "sur-tinted");
         gtk_stack_set_visible_child_name(p->stack, "start");
+        show_mini = has_track(p);
+    } else {
+        gtk_widget_add_css_class(GTK_WIDGET(p->window), "sur-tinted");
+        gtk_stack_set_visible_child_name(p->stack, "playing");
+        show_mini = false;
     }
+    gtk_widget_set_visible(GTK_WIDGET(p->lyrics_btn), has_track(p) && !show_mini);
+    gtk_revealer_set_reveal_child(GTK_REVEALER(p->mini_revealer), show_mini);
 }
 
 static void sync_metadata_ui(SurPlayer *p) {
@@ -722,11 +1185,36 @@ static void sync_metadata_ui(SurPlayer *p) {
     char *wt = g_strdup_printf("%s — Sur", t->title);
     gtk_window_set_title(GTK_WINDOW(p->window), wt);
     g_free(wt);
+
+    const char *src_lbl = t->is_downloaded ? "OFFLINE · ~/MUSIC/SUR"
+                        : (t->is_online ? "ONLINE STREAM" : "NOW PLAYING");
+    if (p->sleep_active) {
+        if (p->sleep_end_of_track) {
+            char *eb = g_strdup_printf("%s  ·  SLEEP: END", src_lbl);
+            gtk_label_set_label(p->eyebrow_lbl, eb);
+            g_free(eb);
+        } else {
+            gint64 rem_s = (p->sleep_end_us - g_get_monotonic_time() + 999999LL) / 1000000LL;
+            if (rem_s < 0) rem_s = 0;
+            char tb[32];
+            sur_format_time(rem_s, tb, sizeof(tb));
+            char *eb = g_strdup_printf("%s  ·  SLEEP %s", src_lbl, tb);
+            gtk_label_set_label(p->eyebrow_lbl, eb);
+            g_free(eb);
+        }
+    } else {
+        gtk_label_set_label(p->eyebrow_lbl, src_lbl);
+    }
+
     gtk_label_set_label(p->title_lbl, t->title);
+    gtk_label_set_label(p->mini_title, t->title);
     char *sub = sur_track_subtitle(t);
     gtk_label_set_label(p->subtitle_lbl, sub);
+    gtk_label_set_label(p->mini_sub, sub);
     gtk_widget_set_visible(GTK_WIDGET(p->subtitle_lbl), sub[0] != '\0');
+    gtk_widget_set_visible(GTK_WIDGET(p->mini_sub), sub[0] != '\0');
     g_free(sub);
+
     if (t->codec && t->codec[0]) {
         gtk_label_set_label(p->codec_badge, t->codec);
         gtk_widget_set_visible(GTK_WIDGET(p->codec_badge), TRUE);
@@ -734,8 +1222,9 @@ static void sync_metadata_ui(SurPlayer *p) {
         gtk_widget_set_visible(GTK_WIDGET(p->codec_badge), FALSE);
     }
     if (t->is_online) {
-        bool saved = g_hash_table_contains(p->saved_urls, t->path_or_url);
-        bool busy = g_hash_table_contains(p->dl_urls, t->path_or_url);
+        const char *url = t->page_url ? t->page_url : t->path_or_url;
+        bool saved = g_hash_table_contains(p->saved_map, url);
+        bool busy = g_hash_table_contains(p->dl_urls, url);
         gtk_widget_set_visible(GTK_WIDGET(p->save_stream_btn), TRUE);
         gtk_widget_set_sensitive(GTK_WIDGET(p->save_stream_btn), !saved && !busy);
         gtk_button_set_icon_name(p->save_stream_btn, saved ? "emblem-ok-symbolic" : "document-save-symbolic");
@@ -750,6 +1239,21 @@ static void sync_metadata_ui(SurPlayer *p) {
 static void play_current(SurPlayer *p) {
     SurTrack *t = sur_queue_current(&p->queue);
     if (!t) return;
+
+    /* Offline-first: promote online track to instant local file if saved in ~/Music/Sur */
+    if (t->is_online) {
+        const char *url = t->page_url ? t->page_url : t->path_or_url;
+        const char *local_hit = g_hash_table_lookup(p->saved_map, url);
+        if (local_hit && g_file_test(local_hit, G_FILE_TEST_IS_REGULAR)) {
+            t->is_online = false;
+            t->is_downloaded = true;
+            g_free(t->path_or_url);
+            t->path_or_url = g_strdup(local_hit);
+            g_free(t->codec);
+            t->codec = sur_codec_from_path(local_hit);
+        }
+    }
+
     p->track_gen++;
     uint64_t gen = p->track_gen;
     p->duration_ns = -1;
@@ -762,22 +1266,19 @@ static void play_current(SurPlayer *p) {
         g_cancellable_cancel(p->resolve_cancel);
         g_clear_object(&p->resolve_cancel);
     }
+    clear_lyrics_state(p);
 
     if (p->playbin) gst_element_set_state(p->playbin, GST_STATE_READY);
 
-    /* Reset track visuals */
-    gtk_stack_set_visible_child_name(p->cover_stack, "placeholder");
-    gtk_picture_set_paintable(p->cover_picture, NULL);
-    uint8_t acc[3], tint[3];
-    sur_default_palette(acc, tint);
-    char *css = sur_tint_css(acc, tint);
-    gtk_css_provider_load_from_string(p->tint_provider, css);
-    g_free(css);
+    /* Apply personal portrait (local) or deterministic color-shifted vinyl (public) immediately */
+    apply_fallback_artwork(p, t);
+
     gtk_spinner_stop(p->loading_spinner);
     gtk_widget_set_visible(GTK_WIDGET(p->loading_spinner), FALSE);
     gtk_widget_set_sensitive(GTK_WIDGET(p->seek_scale), FALSE);
     gtk_range_set_range(GTK_RANGE(p->seek_scale), 0.0, 1.0);
     gtk_range_set_value(GTK_RANGE(p->seek_scale), 0.0);
+    gtk_progress_bar_set_fraction(p->mini_progress, 0.0);
     gtk_label_set_label(p->pos_lbl, "0:00");
     char dbuf[32] = "0:00";
     if (t->duration_secs >= 0) sur_format_time(t->duration_secs, dbuf, sizeof(dbuf));
@@ -805,6 +1306,10 @@ static void play_current(SurPlayer *p) {
         g_task_set_task_data(task, ac, async_ctx_free);
         g_task_run_in_thread(task, folder_art_worker);
         g_object_unref(task);
+
+        if (gtk_toggle_button_get_active(p->lyrics_btn)) {
+            fetch_lyrics_for_current(p);
+        }
     } else {
         gtk_widget_set_visible(GTK_WIDGET(p->loading_spinner), TRUE);
         gtk_spinner_start(p->loading_spinner);
@@ -907,12 +1412,18 @@ static void open_files(SurPlayer *p, GFile **files, int n_files) {
     g_object_unref(task);
 }
 
-static void play_downloaded(SurPlayer *p, GPtrArray *paths, int start_index) {
+static void play_downloaded(SurPlayer *p, GPtrArray *paths, int start_index, bool shuffle_first) {
     if (!paths || paths->len == 0) return;
     GPtrArray *tracks = g_ptr_array_new_with_free_func((GDestroyNotify)sur_track_free);
     for (guint i = 0; i < paths->len; i++)
         g_ptr_array_add(tracks, sur_track_new_local(g_ptr_array_index(paths, i)));
-    sur_queue_set_tracks(&p->queue, tracks, start_index);
+    if (shuffle_first) {
+        sur_queue_set_tracks(&p->queue, tracks, 0);
+        sur_queue_set_shuffle(&p->queue, true);
+        gtk_widget_add_css_class(GTK_WIDGET(p->shuffle_btn), "sur-toggle-active");
+    } else {
+        sur_queue_set_tracks(&p->queue, tracks, start_index);
+    }
     close_overlays(p);
     play_current(p);
 }
@@ -932,11 +1443,9 @@ static void play_history_item(SurPlayer *p, const SurHistoryItem *item) {
     }
 }
 
-/* ── UI Builders: Queue, Downloaded/History, Online ─────────────────────── */
+/* ── UI Builders: Queue, Home Hero, Downloaded/History, Online ──────────── */
 
 typedef struct { SurPlayer *p; int idx; } QueueJumpCtx;
-
-static void free_closure(gpointer d, GClosure *cl) { (void)cl; g_free(d); }
 
 static void on_queue_row_clicked(GtkButton *b, gpointer ud) {
     (void)b;
@@ -963,6 +1472,7 @@ static void rebuild_queue_ui(SurPlayer *p) {
         gtk_label_set_ellipsize(GTK_LABEL(tl), PANGO_ELLIPSIZE_END);
         gtk_widget_set_halign(tl, GTK_ALIGN_START);
         gtk_widget_set_hexpand(tl, TRUE);
+        if (active) gtk_widget_add_css_class(tl, "sur-accent-text");
 
         GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 1);
         gtk_widget_set_hexpand(vbox, TRUE);
@@ -999,6 +1509,7 @@ static void rebuild_queue_ui(SurPlayer *p) {
         g_signal_connect_data(btn, "clicked", G_CALLBACK(on_queue_row_clicked), jc, free_closure, 0);
         gtk_list_box_append(p->queue_list, btn);
     }
+    update_nav_buttons(p);
 }
 
 typedef struct { SurPlayer *p; GPtrArray *paths; int idx; } DlRowCtx;
@@ -1011,7 +1522,7 @@ static void dl_row_ctx_free(gpointer d, GClosure *cl) {
 static void on_dl_row_activated(AdwActionRow *r, gpointer ud) {
     (void)r;
     DlRowCtx *c = ud;
-    play_downloaded(c->p, c->paths, c->idx);
+    play_downloaded(c->p, c->paths, c->idx, false);
 }
 
 static GtkWidget *make_downloaded_row(SurPlayer *p, const char *path, GPtrArray *all_paths, int idx) {
@@ -1047,11 +1558,19 @@ static void on_hist_row_activated(AdwActionRow *r, gpointer ud) {
 }
 
 static GtkWidget *make_history_row(SurPlayer *p, const SurHistoryItem *item) {
-    char *sub = item->is_online
-        ? (item->artist_or_sub && item->artist_or_sub[0]
-               ? g_strdup_printf("%s · Online", item->artist_or_sub)
-               : g_strdup("Online Stream"))
-        : g_strdup(item->artist_or_sub ? item->artist_or_sub : "");
+    bool saved_offline = item->is_online && g_hash_table_contains(p->saved_map, item->path_or_url);
+    char *sub;
+    if (saved_offline) {
+        sub = (item->artist_or_sub && item->artist_or_sub[0])
+            ? g_strdup_printf("%s · Offline", item->artist_or_sub)
+            : g_strdup("Saved Offline");
+    } else if (item->is_online) {
+        sub = (item->artist_or_sub && item->artist_or_sub[0])
+            ? g_strdup_printf("%s · Online", item->artist_or_sub)
+            : g_strdup("Online Stream");
+    } else {
+        sub = g_strdup(item->artist_or_sub ? item->artist_or_sub : "");
+    }
     char *et = g_markup_escape_text(item->title, -1);
     char *es = g_markup_escape_text(sub, -1);
     GtkWidget *row = adw_action_row_new();
@@ -1059,7 +1578,8 @@ static GtkWidget *make_history_row(SurPlayer *p, const SurHistoryItem *item) {
     adw_action_row_set_subtitle(ADW_ACTION_ROW(row), es);
     gtk_list_box_row_set_activatable(GTK_LIST_BOX_ROW(row), TRUE);
     adw_action_row_add_prefix(ADW_ACTION_ROW(row),
-        gtk_image_new_from_icon_name(item->is_online ? "network-wireless-symbolic" : "audio-x-generic-symbolic"));
+        gtk_image_new_from_icon_name(saved_offline ? "emblem-ok-symbolic"
+                                     : (item->is_online ? "network-wireless-symbolic" : "audio-x-generic-symbolic")));
     adw_action_row_add_suffix(ADW_ACTION_ROW(row), gtk_image_new_from_icon_name("go-next-symbolic"));
     g_free(sub); g_free(et); g_free(es);
 
@@ -1073,20 +1593,146 @@ static void on_home_play_all(GtkButton *b, gpointer ud) {
     (void)b;
     SurPlayer *p = ud;
     GPtrArray *dls = sur_downloaded_list();
-    if (dls->len > 0) play_downloaded(p, dls, 0);
+    if (dls->len > 0) play_downloaded(p, dls, 0, false);
     g_ptr_array_unref(dls);
+}
+
+static void on_home_shuffle_all(GtkButton *b, gpointer ud) {
+    (void)b;
+    SurPlayer *p = ud;
+    GPtrArray *dls = sur_downloaded_list();
+    if (dls->len > 0) play_downloaded(p, dls, 0, true);
+    g_ptr_array_unref(dls);
+}
+
+static void on_online_pill(GtkButton *b, gpointer ud) {
+    (void)b;
+    gtk_toggle_button_set_active(((SurPlayer *)ud)->search_btn, TRUE);
+}
+
+static GtkWidget *build_hero_card(SurPlayer *p, guint dl_count) {
+    bool has_hero = p->personal_hero_path != NULL;
+    bool has_dls = dl_count > 0;
+
+    GtkWidget *col = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+    gtk_widget_set_halign(col, GTK_ALIGN_FILL);
+    gtk_widget_set_valign(col, GTK_ALIGN_END);
+    gtk_widget_set_margin_start(col, 18);
+    gtk_widget_set_margin_end(col, 18);
+    gtk_widget_set_margin_top(col, has_hero ? 164 : 22);
+    gtk_widget_set_margin_bottom(col, 18);
+
+    if (!has_hero) {
+        GdkTexture *vtex = sur_render_vinyl_badge_texture(p->cur_accent, 80);
+        if (vtex) {
+            GtkWidget *vpic = gtk_picture_new_for_paintable(GDK_PAINTABLE(vtex));
+            gtk_widget_set_size_request(vpic, 78, 78);
+            gtk_widget_set_halign(vpic, GTK_ALIGN_CENTER);
+            gtk_box_append(GTK_BOX(col), vpic);
+            g_object_unref(vtex);
+        } else {
+            GtkWidget *ico = gtk_image_new_from_icon_name("audio-x-generic-symbolic");
+            gtk_image_set_pixel_size(GTK_IMAGE(ico), 48);
+            gtk_widget_add_css_class(ico, "sur-accent-text");
+            gtk_box_append(GTK_BOX(col), ico);
+        }
+    }
+
+    GtkWidget *title = gtk_label_new("Listen Without Clutter");
+    gtk_widget_add_css_class(title, "sur-hero-title");
+    gtk_label_set_justify(GTK_LABEL(title), GTK_JUSTIFY_CENTER);
+    gtk_box_append(GTK_BOX(col), title);
+
+    char sub_buf[160];
+    if (has_dls) {
+        snprintf(sub_buf, sizeof(sub_buf),
+                 dl_count == 1 ? "1 offline track · Saved in ~/Music/Sur"
+                               : "%u offline tracks · Saved in ~/Music/Sur",
+                 dl_count);
+    } else {
+        snprintf(sub_buf, sizeof(sub_buf),
+                 "Play local music or search & save best-quality audio with cover art");
+    }
+    GtkWidget *sub = gtk_label_new(sub_buf);
+    gtk_widget_add_css_class(sub, "sur-hero-sub");
+    gtk_label_set_wrap(GTK_LABEL(sub), TRUE);
+    gtk_label_set_justify(GTK_LABEL(sub), GTK_JUSTIFY_CENTER);
+    gtk_box_append(GTK_BOX(col), sub);
+
+    GtkWidget *brow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    gtk_widget_set_margin_top(brow, 6);
+    gtk_box_set_homogeneous(GTK_BOX(brow), TRUE);
+
+    if (has_dls) {
+        GtkWidget *play_btn = gtk_button_new_with_label("▶  Play All");
+        gtk_widget_add_css_class(play_btn, "sur-accent-btn");
+        g_signal_connect(play_btn, "clicked", G_CALLBACK(on_home_play_all), p);
+        GtkWidget *shuf_btn = gtk_button_new_with_label("Shuffle");
+        gtk_widget_add_css_class(shuf_btn, "sur-frosted-btn");
+        g_signal_connect(shuf_btn, "clicked", G_CALLBACK(on_home_shuffle_all), p);
+        gtk_box_append(GTK_BOX(brow), play_btn);
+        gtk_box_append(GTK_BOX(brow), shuf_btn);
+    } else {
+        GtkWidget *srch_btn = gtk_button_new_with_label("Search Online");
+        gtk_widget_add_css_class(srch_btn, "sur-accent-btn");
+        g_signal_connect(srch_btn, "clicked", G_CALLBACK(on_online_pill), p);
+        GtkWidget *open_btn = gtk_button_new_with_label("Open Files");
+        gtk_actionable_set_action_name(GTK_ACTIONABLE(open_btn), "win.open");
+        gtk_widget_add_css_class(open_btn, "sur-frosted-btn");
+        gtk_box_append(GTK_BOX(brow), srch_btn);
+        gtk_box_append(GTK_BOX(brow), open_btn);
+    }
+    gtk_box_append(GTK_BOX(col), brow);
+
+    GtkWidget *card = gtk_overlay_new();
+    gtk_widget_set_overflow(card, GTK_OVERFLOW_HIDDEN);
+    gtk_widget_add_css_class(card, "sur-hero-card");
+
+    if (has_hero) {
+        GtkWidget *pic = gtk_picture_new_for_filename(p->personal_hero_path);
+        gtk_picture_set_content_fit(GTK_PICTURE(pic), GTK_CONTENT_FIT_COVER);
+        gtk_widget_set_size_request(pic, -1, 310);
+        gtk_overlay_set_child(GTK_OVERLAY(card), pic);
+
+        GtkWidget *scrim = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+        gtk_widget_set_hexpand(scrim, TRUE);
+        gtk_widget_set_vexpand(scrim, TRUE);
+        gtk_widget_add_css_class(scrim, "sur-hero-scrim");
+        gtk_overlay_add_overlay(GTK_OVERLAY(card), scrim);
+        gtk_overlay_add_overlay(GTK_OVERLAY(card), col);
+    } else {
+        gtk_overlay_set_child(GTK_OVERLAY(card), col);
+    }
+    return card;
 }
 
 static void refresh_home(SurPlayer *p) {
     clear_box(p->home_box);
     GPtrArray *dls = sur_downloaded_list();
+    bool has_hero = p->personal_hero_path != NULL;
+
+    GtkWidget *outer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
+    gtk_widget_set_margin_start(outer, 16);
+    gtk_widget_set_margin_end(outer, 16);
+    gtk_widget_set_margin_top(outer, 8);
+    gtk_widget_set_margin_bottom(outer, 20);
+
     if (dls->len > 0) {
-        gtk_widget_add_css_class(GTK_WIDGET(p->start_page), "compact");
-        adw_status_page_set_title(p->start_page, "Downloaded");
-        char desc[64];
-        snprintf(desc, sizeof(desc),
-                 dls->len == 1 ? "1 saved track in ~/Music/Sur" : "%u saved tracks in ~/Music/Sur", dls->len);
-        adw_status_page_set_description(p->start_page, desc);
+        if (has_hero) {
+            gtk_box_append(GTK_BOX(outer), build_hero_card(p, dls->len));
+        } else {
+            GtkWidget *heading = gtk_label_new("Saved in ~/Music/Sur");
+            gtk_widget_set_halign(heading, GTK_ALIGN_START);
+            gtk_widget_set_hexpand(heading, TRUE);
+            gtk_widget_add_css_class(heading, "heading");
+            GtkWidget *play_all = gtk_button_new_with_label("Play All");
+            gtk_widget_add_css_class(play_all, "flat");
+            g_signal_connect(play_all, "clicked", G_CALLBACK(on_home_play_all), p);
+            GtkWidget *hrow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+            gtk_box_append(GTK_BOX(hrow), heading);
+            gtk_box_append(GTK_BOX(hrow), play_all);
+            gtk_box_append(GTK_BOX(outer), hrow);
+        }
 
         GtkWidget *list = gtk_list_box_new();
         gtk_list_box_set_selection_mode(GTK_LIST_BOX(list), GTK_SELECTION_NONE);
@@ -1094,55 +1740,31 @@ static void refresh_home(SurPlayer *p) {
         for (guint i = 0; i < dls->len; i++)
             gtk_list_box_append(GTK_LIST_BOX(list),
                 make_downloaded_row(p, g_ptr_array_index(dls, i), dls, (int)i));
+        gtk_box_append(GTK_BOX(outer), list);
+    } else {
+        gtk_box_append(GTK_BOX(outer), build_hero_card(p, 0));
 
-        GtkWidget *heading = gtk_label_new("Downloaded");
-        gtk_widget_set_halign(heading, GTK_ALIGN_START);
-        gtk_widget_set_hexpand(heading, TRUE);
-        gtk_widget_add_css_class(heading, "heading");
-        GtkWidget *play_all = gtk_button_new_with_label("Play All");
-        gtk_widget_add_css_class(play_all, "flat");
-        g_signal_connect(play_all, "clicked", G_CALLBACK(on_home_play_all), p);
-        GtkWidget *hrow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-        gtk_box_append(GTK_BOX(hrow), heading);
-        gtk_box_append(GTK_BOX(hrow), play_all);
+        GPtrArray *items = sur_history_load(6, true);
+        if (items->len > 0) {
+            GtkWidget *heading = gtk_label_new("Recent");
+            gtk_widget_set_halign(heading, GTK_ALIGN_START);
+            gtk_widget_add_css_class(heading, "heading");
+            gtk_box_append(GTK_BOX(outer), heading);
 
-        GtkWidget *sec = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
-        gtk_box_append(GTK_BOX(sec), hrow);
-        gtk_box_append(GTK_BOX(sec), list);
-        GtkWidget *clamp = adw_clamp_new();
-        adw_clamp_set_maximum_size(ADW_CLAMP(clamp), 400);
-        adw_clamp_set_child(ADW_CLAMP(clamp), sec);
-        gtk_box_append(p->home_box, clamp);
-        g_ptr_array_unref(dls);
-        return;
+            GtkWidget *list = gtk_list_box_new();
+            gtk_list_box_set_selection_mode(GTK_LIST_BOX(list), GTK_SELECTION_NONE);
+            gtk_widget_add_css_class(list, "boxed-list");
+            for (guint i = 0; i < items->len; i++)
+                gtk_list_box_append(GTK_LIST_BOX(list), make_history_row(p, g_ptr_array_index(items, i)));
+            gtk_box_append(GTK_BOX(outer), list);
+        }
+        g_ptr_array_unref(items);
     }
     g_ptr_array_unref(dls);
 
-    adw_status_page_set_title(p->start_page, "Drop Music Here");
-    adw_status_page_set_description(p->start_page, "Play local files, folders, or search online");
-    GPtrArray *items = sur_history_load(5, true);
-    if (items->len == 0) {
-        gtk_widget_remove_css_class(GTK_WIDGET(p->start_page), "compact");
-        g_ptr_array_unref(items);
-        return;
-    }
-    gtk_widget_add_css_class(GTK_WIDGET(p->start_page), "compact");
-    GtkWidget *list = gtk_list_box_new();
-    gtk_list_box_set_selection_mode(GTK_LIST_BOX(list), GTK_SELECTION_NONE);
-    gtk_widget_add_css_class(list, "boxed-list");
-    for (guint i = 0; i < items->len; i++)
-        gtk_list_box_append(GTK_LIST_BOX(list), make_history_row(p, g_ptr_array_index(items, i)));
-    g_ptr_array_unref(items);
-
-    GtkWidget *heading = gtk_label_new("Recent");
-    gtk_widget_set_halign(heading, GTK_ALIGN_START);
-    gtk_widget_add_css_class(heading, "heading");
-    GtkWidget *sec = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
-    gtk_box_append(GTK_BOX(sec), heading);
-    gtk_box_append(GTK_BOX(sec), list);
     GtkWidget *clamp = adw_clamp_new();
-    adw_clamp_set_maximum_size(ADW_CLAMP(clamp), 400);
-    adw_clamp_set_child(ADW_CLAMP(clamp), sec);
+    adw_clamp_set_maximum_size(ADW_CLAMP(clamp), 420);
+    adw_clamp_set_child(ADW_CLAMP(clamp), outer);
     gtk_box_append(p->home_box, clamp);
 }
 
@@ -1282,7 +1904,8 @@ static void dl_done(GObject *src, GAsyncResult *res, gpointer ud) {
     if (!out || p->stopped) { dl_out_free(out); return; }
     g_hash_table_remove(p->dl_urls, ctx->arg);
     if (out->saved_path) {
-        g_hash_table_add(p->saved_urls, g_strdup(ctx->arg));
+        g_hash_table_replace(p->saved_map, g_strdup(ctx->arg), g_strdup(out->saved_path));
+        sur_saved_map_record(ctx->arg, out->saved_path);
         refresh_home(p);
         refresh_history(p);
         sync_metadata_ui(p);
@@ -1309,12 +1932,12 @@ static void dl_done(GObject *src, GAsyncResult *res, gpointer ud) {
 }
 
 static void download_online(SurPlayer *p, const char *page_url, const char *title) {
-    if (g_hash_table_contains(p->dl_urls, page_url) || g_hash_table_contains(p->saved_urls, page_url))
+    if (g_hash_table_contains(p->dl_urls, page_url) || g_hash_table_contains(p->saved_map, page_url))
         return;
     g_hash_table_add(p->dl_urls, g_strdup(page_url));
     sync_metadata_ui(p);
     rebuild_online_results(p);
-    char *m = g_strdup_printf("Saving best audio: %s", title);
+    char *m = g_strdup_printf("Saving best audio + cover art: %s", title);
     announce(p, m);
     g_free(m);
 
@@ -1349,7 +1972,6 @@ static void on_online_add(GtkButton *b, gpointer ud) {
     sur_queue_append(&c->p->queue,
         sur_track_new_online(r->page_url, r->title, r->artist, r->duration_secs, r->thumbnail));
     rebuild_queue_ui(c->p);
-    update_nav_buttons(c->p);
     if (empty) { close_overlays(c->p); play_current(c->p); }
     else {
         char *m = g_strdup_printf("Added to queue: %s", r->title);
@@ -1371,6 +1993,8 @@ static void rebuild_online_results(SurPlayer *p) {
     if (!p->online_results) return;
     for (guint i = 0; i < p->online_results->len; i++) {
         SurSearchResult *r = g_ptr_array_index(p->online_results, i);
+        bool saved = g_hash_table_contains(p->saved_map, r->page_url);
+        bool busy = g_hash_table_contains(p->dl_urls, r->page_url);
         GtkWidget *tl = gtk_label_new(r->title);
         gtk_label_set_ellipsize(GTK_LABEL(tl), PANGO_ELLIPSIZE_END);
         gtk_widget_set_halign(tl, GTK_ALIGN_START);
@@ -1378,28 +2002,27 @@ static void rebuild_online_results(SurPlayer *p) {
         if (r->duration_secs >= 0) {
             char db[32];
             sur_format_time(r->duration_secs, db, sizeof(db));
-            meta_txt = g_strdup_printf("%s · %s", r->artist, db);
+            meta_txt = g_strdup_printf("%s · %s%s", r->artist, db, saved ? " · Offline" : "");
         } else {
-            meta_txt = g_strdup(r->artist);
+            meta_txt = g_strdup_printf("%s%s", r->artist, saved ? " · Offline" : "");
         }
         GtkWidget *ml = gtk_label_new(meta_txt);
         g_free(meta_txt);
         gtk_label_set_ellipsize(GTK_LABEL(ml), PANGO_ELLIPSIZE_END);
         gtk_widget_set_halign(ml, GTK_ALIGN_START);
-        gtk_widget_add_css_class(ml, "sur-time");
+        gtk_widget_add_css_class(ml, saved ? "sur-accent-text" : "sur-time");
 
         GtkWidget *col = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
         gtk_widget_set_hexpand(col, TRUE);
         gtk_box_append(GTK_BOX(col), tl);
         gtk_box_append(GTK_BOX(col), ml);
 
-        GtkButton *pb = make_icon_btn("media-playback-start-symbolic", "Stream now");
+        GtkButton *pb = make_icon_btn("media-playback-start-symbolic", saved ? "Play offline" : "Stream now");
         GtkButton *ab = make_icon_btn("list-add-symbolic", "Add to Up Next");
-        bool saved = g_hash_table_contains(p->saved_urls, r->page_url);
-        bool busy = g_hash_table_contains(p->dl_urls, r->page_url);
         GtkButton *sb = make_icon_btn(saved ? "emblem-ok-symbolic" : "document-save-symbolic",
                                       saved ? "Saved in ~/Music/Sur"
-                                            : (busy ? "Downloading…" : "Save best audio (.opus / .m4a)"));
+                                            : (busy ? "Downloading…" : "Save best audio (.m4a / .opus)"));
+        if (saved) gtk_widget_add_css_class(GTK_WIDGET(sb), "sur-accent-text");
         gtk_widget_set_sensitive(GTK_WIDGET(sb), !saved && !busy);
 
         OnlineIdxCtx *c1 = g_new(OnlineIdxCtx, 1); c1->p = p; c1->idx = i;
@@ -1456,7 +2079,11 @@ static void apply_repeat_ui(SurPlayer *p, SurRepeatMode m) {
 static void on_play_clicked(GtkButton *b, gpointer ud) { (void)b; SurPlayer *p = ud; set_playing(p, !p->playing); }
 static void on_next_clicked(GtkButton *b, gpointer ud) {
     (void)b; SurPlayer *p = ud;
-    if (sur_queue_advance(&p->queue, true)) play_current(p);
+    if (sur_queue_advance(&p->queue, true)) {
+        play_current(p);
+    } else if (p->radio_enabled) {
+        maybe_fetch_radio(p, true);
+    }
 }
 static void on_prev_clicked(GtkButton *b, gpointer ud) {
     (void)b; SurPlayer *p = ud;
@@ -1481,7 +2108,7 @@ static void on_repeat_clicked(GtkButton *b, gpointer ud) {
 static void on_save_cur_clicked(GtkButton *b, gpointer ud) {
     (void)b; SurPlayer *p = ud;
     SurTrack *t = sur_queue_current(&p->queue);
-    if (t && t->is_online) download_online(p, t->path_or_url, t->title);
+    if (t && t->is_online) download_online(p, t->page_url ? t->page_url : t->path_or_url, t->title);
 }
 static void on_mute_clicked(GtkButton *b, gpointer ud) { (void)b; SurPlayer *p = ud; set_muted(p, !p->muted); }
 static void on_volume_changed(GtkRange *r, gpointer ud) {
@@ -1523,22 +2150,67 @@ static void on_split_changed(AdwOverlaySplitView *s, GParamSpec *ps, gpointer ud
     if (gtk_toggle_button_get_active(p->queue_btn) != shown)
         gtk_toggle_button_set_active(p->queue_btn, shown);
 }
+static void on_home_toggled(GtkToggleButton *b, gpointer ud) {
+    SurPlayer *p = ud;
+    if (p->stopped) return;
+    if (gtk_toggle_button_get_active(b)) {
+        if (gtk_toggle_button_get_active(p->search_btn)) gtk_toggle_button_set_active(p->search_btn, FALSE);
+        if (gtk_toggle_button_get_active(p->history_btn)) gtk_toggle_button_set_active(p->history_btn, FALSE);
+        refresh_home(p);
+    }
+    sync_active_view(p);
+}
 static void on_search_toggled(GtkToggleButton *b, gpointer ud) {
     SurPlayer *p = ud;
     if (p->stopped) return;
-    if (gtk_toggle_button_get_active(b) && gtk_toggle_button_get_active(p->history_btn))
-        gtk_toggle_button_set_active(p->history_btn, FALSE);
+    if (gtk_toggle_button_get_active(b)) {
+        if (gtk_toggle_button_get_active(p->home_btn)) gtk_toggle_button_set_active(p->home_btn, FALSE);
+        if (gtk_toggle_button_get_active(p->history_btn)) gtk_toggle_button_set_active(p->history_btn, FALSE);
+    }
     sync_active_view(p);
 }
 static void on_history_toggled(GtkToggleButton *b, gpointer ud) {
     SurPlayer *p = ud;
     if (p->stopped) return;
     if (gtk_toggle_button_get_active(b)) {
-        if (gtk_toggle_button_get_active(p->search_btn))
-            gtk_toggle_button_set_active(p->search_btn, FALSE);
+        if (gtk_toggle_button_get_active(p->home_btn)) gtk_toggle_button_set_active(p->home_btn, FALSE);
+        if (gtk_toggle_button_get_active(p->search_btn)) gtk_toggle_button_set_active(p->search_btn, FALSE);
         gtk_toggle_button_set_active(p->hist_recent_tab, TRUE);
         refresh_history(p);
     }
+    sync_active_view(p);
+}
+static void on_lyrics_toggled(GtkToggleButton *b, gpointer ud) {
+    SurPlayer *p = ud;
+    if (p->stopped) return;
+    bool on = gtk_toggle_button_get_active(b);
+    if (on) {
+        gtk_widget_add_css_class(GTK_WIDGET(b), "sur-toggle-active");
+        gtk_stack_set_visible_child_name(p->stage_stack, "lyrics");
+        fetch_lyrics_for_current(p);
+    } else {
+        gtk_widget_remove_css_class(GTK_WIDGET(b), "sur-toggle-active");
+        gtk_stack_set_visible_child_name(p->stage_stack, "cover");
+    }
+}
+static void on_radio_toggled(GtkToggleButton *b, gpointer ud) {
+    SurPlayer *p = ud;
+    if (p->stopped) return;
+    p->radio_enabled = gtk_toggle_button_get_active(b);
+    if (p->radio_enabled) {
+        gtk_widget_add_css_class(GTK_WIDGET(b), "sur-toggle-active");
+        announce(p, "Auto-Radio on");
+        maybe_fetch_radio(p, false);
+    } else {
+        gtk_widget_remove_css_class(GTK_WIDGET(b), "sur-toggle-active");
+        announce(p, "Auto-Radio off");
+    }
+    update_nav_buttons(p);
+}
+static void on_mini_expand(GtkButton *b, gpointer ud) {
+    (void)b;
+    SurPlayer *p = ud;
+    close_overlays(p);
     sync_active_view(p);
 }
 static void on_hist_tab_toggled(GtkToggleButton *b, gpointer ud) {
@@ -1553,9 +2225,15 @@ static void on_hist_clear(GtkButton *b, gpointer ud) {
     refresh_history(p);
     announce(p, "Cleared playback history");
 }
-static void on_online_pill(GtkButton *b, gpointer ud) {
+
+typedef struct { SurPlayer *p; int mins; } SleepOptCtx;
+static void on_sleep_opt_clicked(GtkButton *b, gpointer ud) {
     (void)b;
-    gtk_toggle_button_set_active(((SurPlayer *)ud)->search_btn, TRUE);
+    SleepOptCtx *c = ud;
+    gtk_menu_button_popdown(c->p->sleep_btn);
+    if (c->mins > 0) set_sleep_minutes(c->p, c->mins);
+    else if (c->mins == -1) set_sleep_end_of_track(c->p);
+    else cancel_sleep_timer(c->p, true);
 }
 
 static gboolean on_key_pressed(GtkEventControllerKey *c, guint key, guint kc, GdkModifierType mods, gpointer ud) {
@@ -1590,11 +2268,20 @@ static gboolean on_key_pressed(GtkEventControllerKey *c, guint key, guint kc, Gd
         case GDK_KEY_m: set_muted(p, !p->muted); return TRUE;
         case GDK_KEY_s: on_shuffle_clicked(NULL, p); return TRUE;
         case GDK_KEY_l: on_repeat_clicked(NULL, p); return TRUE;
+        case GDK_KEY_y:
+            if (has_track(p)) gtk_toggle_button_set_active(p->lyrics_btn, !gtk_toggle_button_get_active(p->lyrics_btn));
+            return TRUE;
         case GDK_KEY_q: gtk_toggle_button_set_active(p->queue_btn, !gtk_toggle_button_get_active(p->queue_btn)); return TRUE;
         case GDK_KEY_h: gtk_toggle_button_set_active(p->history_btn, !gtk_toggle_button_get_active(p->history_btn)); return TRUE;
         case GDK_KEY_Escape:
-            if (gtk_toggle_button_get_active(p->search_btn) || gtk_toggle_button_get_active(p->history_btn)) {
+            if (gtk_toggle_button_get_active(p->search_btn) ||
+                gtk_toggle_button_get_active(p->history_btn) ||
+                gtk_toggle_button_get_active(p->home_btn)) {
                 close_overlays(p);
+                return TRUE;
+            }
+            if (gtk_toggle_button_get_active(p->lyrics_btn)) {
+                gtk_toggle_button_set_active(p->lyrics_btn, FALSE);
                 return TRUE;
             }
             return FALSE;
@@ -1773,6 +2460,8 @@ static void shutdown_player(SurPlayer *p) {
     if (p->scan_cancel) { g_cancellable_cancel(p->scan_cancel); g_clear_object(&p->scan_cancel); }
     if (p->search_cancel) { g_cancellable_cancel(p->search_cancel); g_clear_object(&p->search_cancel); }
     if (p->resolve_cancel) { g_cancellable_cancel(p->resolve_cancel); g_clear_object(&p->resolve_cancel); }
+    if (p->lyrics_cancel) { g_cancellable_cancel(p->lyrics_cancel); g_clear_object(&p->lyrics_cancel); }
+    if (p->radio_cancel) { g_cancellable_cancel(p->radio_cancel); g_clear_object(&p->radio_cancel); }
     if (p->tick_id) { g_source_remove(p->tick_id); p->tick_id = 0; }
     if (p->bus_watch_id) { g_source_remove(p->bus_watch_id); p->bus_watch_id = 0; }
     if (p->playbin) {
@@ -1790,34 +2479,87 @@ static void shutdown_player(SurPlayer *p) {
 static gboolean on_close_req(GtkWindow *w, gpointer ud) { (void)w; shutdown_player((SurPlayer *)ud); return FALSE; }
 static void on_destroy(GtkWidget *w, gpointer ud) { (void)w; shutdown_player((SurPlayer *)ud); }
 
+static GtkWidget *make_sleep_popover(SurPlayer *p) {
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+    gtk_widget_set_margin_start(box, 10); gtk_widget_set_margin_end(box, 10);
+    gtk_widget_set_margin_top(box, 10); gtk_widget_set_margin_bottom(box, 10);
+    gtk_widget_set_size_request(box, 180, -1);
+
+    GtkWidget *hdr = gtk_label_new("Sleep Timer");
+    gtk_widget_set_halign(hdr, GTK_ALIGN_START);
+    gtk_widget_add_css_class(hdr, "heading");
+    gtk_box_append(GTK_BOX(box), hdr);
+
+    p->sleep_status_lbl = GTK_LABEL(gtk_label_new(""));
+    gtk_widget_set_halign(GTK_WIDGET(p->sleep_status_lbl), GTK_ALIGN_START);
+    gtk_widget_add_css_class(GTK_WIDGET(p->sleep_status_lbl), "sur-accent-text");
+    gtk_widget_set_visible(GTK_WIDGET(p->sleep_status_lbl), FALSE);
+    gtk_box_append(GTK_BOX(box), GTK_WIDGET(p->sleep_status_lbl));
+
+    static const struct { const char *label; int mins; } OPTS[] = {
+        {"15 minutes", 15}, {"30 minutes", 30}, {"45 minutes", 45}, {"60 minutes", 60},
+        {"End of track", -1},
+    };
+    for (size_t i = 0; i < G_N_ELEMENTS(OPTS); i++) {
+        GtkWidget *b = gtk_button_new_with_label(OPTS[i].label);
+        gtk_widget_add_css_class(b, "flat");
+        SleepOptCtx *c = g_new(SleepOptCtx, 1);
+        c->p = p; c->mins = OPTS[i].mins;
+        g_signal_connect_data(b, "clicked", G_CALLBACK(on_sleep_opt_clicked), c, free_closure, 0);
+        gtk_box_append(GTK_BOX(box), b);
+    }
+
+    p->sleep_off_btn = GTK_BUTTON(gtk_button_new_with_label("Turn Off"));
+    gtk_widget_add_css_class(GTK_WIDGET(p->sleep_off_btn), "destructive-action");
+    gtk_widget_set_visible(GTK_WIDGET(p->sleep_off_btn), FALSE);
+    SleepOptCtx *offc = g_new(SleepOptCtx, 1);
+    offc->p = p; offc->mins = 0;
+    g_signal_connect_data(p->sleep_off_btn, "clicked", G_CALLBACK(on_sleep_opt_clicked), offc, free_closure, 0);
+    gtk_box_append(GTK_BOX(box), GTK_WIDGET(p->sleep_off_btn));
+
+    GtkWidget *pop = gtk_popover_new();
+    gtk_popover_set_child(GTK_POPOVER(pop), box);
+    return pop;
+}
+
 static SurPlayer *ensure_player(AdwApplication *app) {
     if (g_player && !g_player->stopped) return g_player;
     SurPlayer *p = g_new0(SurPlayer, 1);
     p->refcount = 1;
     sur_queue_init(&p->queue);
     p->duration_ns = -1;
-    p->saved_urls = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    p->radio_enabled = true;
+    p->active_lyric_idx = -1;
+    p->lyric_row_labels = g_ptr_array_new();
+    p->saved_map = sur_saved_map_load();
     p->dl_urls = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    p->personal_hero_path = sur_personal_hero_path();
+    p->hero_fallback_art = sur_artwork_personal_hero();
 
     GtkWidget *win = adw_application_window_new(GTK_APPLICATION(app));
     p->window = ADW_APPLICATION_WINDOW(win);
     g_object_set_data_full(G_OBJECT(win), "sur-player", p, (GDestroyNotify)player_unref);
     gtk_window_set_title(GTK_WINDOW(win), "Sur");
-    gtk_window_set_default_size(GTK_WINDOW(win), 390, 510);
-    gtk_widget_set_size_request(win, 340, 440);
+    gtk_window_set_default_size(GTK_WINDOW(win), 420, 640);
+    gtk_widget_set_size_request(win, 350, 480);
     gtk_widget_add_css_class(win, "sur-window");
 
     p->tint_provider = gtk_css_provider_new();
-    uint8_t acc[3], tint[3];
-    sur_default_palette(acc, tint);
-    char *tcss = sur_tint_css(acc, tint);
-    gtk_css_provider_load_from_string(p->tint_provider, tcss);
-    g_free(tcss);
+    if (p->hero_fallback_art) {
+        apply_palette_css(p, p->hero_fallback_art->accent, p->hero_fallback_art->tint);
+    } else {
+        uint8_t acc[3], tint[3];
+        sur_default_palette(acc, tint);
+        apply_palette_css(p, acc, tint);
+    }
     GdkDisplay *disp = gdk_display_get_default();
     if (disp) gtk_style_context_add_provider_for_display(
         disp, GTK_STYLE_PROVIDER(p->tint_provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
 
     /* Header bar */
+    p->home_btn = GTK_TOGGLE_BUTTON(gtk_toggle_button_new());
+    gtk_button_set_icon_name(GTK_BUTTON(p->home_btn), "go-home-symbolic");
+    gtk_widget_set_tooltip_text(GTK_WIDGET(p->home_btn), "Library & Home");
     GtkWidget *open_btn = gtk_button_new_from_icon_name("document-open-symbolic");
     gtk_widget_set_tooltip_text(open_btn, "Open Music (Ctrl+O)");
     gtk_actionable_set_action_name(GTK_ACTIONABLE(open_btn), "win.open");
@@ -1826,7 +2568,18 @@ static SurPlayer *ensure_player(AdwApplication *app) {
     gtk_widget_set_tooltip_text(GTK_WIDGET(p->search_btn), "Search Online / Paste URL (Ctrl+F)");
     p->history_btn = GTK_TOGGLE_BUTTON(gtk_toggle_button_new());
     gtk_button_set_icon_name(GTK_BUTTON(p->history_btn), "document-open-recent-symbolic");
-    gtk_widget_set_tooltip_text(GTK_WIDGET(p->history_btn), "History & Recent (H)");
+    gtk_widget_set_tooltip_text(GTK_WIDGET(p->history_btn), "History & Downloaded (H)");
+
+    p->lyrics_btn = GTK_TOGGLE_BUTTON(gtk_toggle_button_new());
+    gtk_button_set_icon_name(GTK_BUTTON(p->lyrics_btn), "format-justify-left-symbolic");
+    gtk_widget_set_tooltip_text(GTK_WIDGET(p->lyrics_btn), "Synced Lyrics (Y)");
+    gtk_widget_set_visible(GTK_WIDGET(p->lyrics_btn), FALSE);
+
+    p->sleep_btn = GTK_MENU_BUTTON(gtk_menu_button_new());
+    gtk_menu_button_set_icon_name(p->sleep_btn, "weather-clear-night-symbolic");
+    gtk_widget_set_tooltip_text(GTK_WIDGET(p->sleep_btn), "Sleep Timer");
+    gtk_menu_button_set_popover(p->sleep_btn, make_sleep_popover(p));
+
     p->queue_btn = GTK_TOGGLE_BUTTON(gtk_toggle_button_new());
     gtk_button_set_icon_name(GTK_BUTTON(p->queue_btn), "view-list-symbolic");
     gtk_widget_set_tooltip_text(GTK_WIDGET(p->queue_btn), "Up Next Queue (Q)");
@@ -1840,47 +2593,39 @@ static SurPlayer *ensure_player(AdwApplication *app) {
     gtk_widget_set_margin_top(vbox, 4); gtk_widget_set_margin_bottom(vbox, 4);
     gtk_box_append(GTK_BOX(vbox), GTK_WIDGET(p->mute_btn));
     gtk_box_append(GTK_BOX(vbox), GTK_WIDGET(p->volume_scale));
-    GtkWidget *pop = gtk_popover_new();
-    gtk_popover_set_child(GTK_POPOVER(pop), vbox);
+    GtkWidget *vpop = gtk_popover_new();
+    gtk_popover_set_child(GTK_POPOVER(vpop), vbox);
     p->volume_btn = GTK_MENU_BUTTON(gtk_menu_button_new());
     gtk_menu_button_set_icon_name(p->volume_btn, "audio-volume-high-symbolic");
     gtk_widget_set_tooltip_text(GTK_WIDGET(p->volume_btn), "Volume (↑ / ↓)");
-    gtk_menu_button_set_popover(p->volume_btn, pop);
+    gtk_menu_button_set_popover(p->volume_btn, vpop);
 
     GtkWidget *hdr = adw_header_bar_new();
     adw_header_bar_set_title_widget(ADW_HEADER_BAR(hdr), GTK_WIDGET(adw_window_title_new("Sur", "")));
     gtk_widget_add_css_class(hdr, "sur-header");
+    adw_header_bar_pack_start(ADW_HEADER_BAR(hdr), GTK_WIDGET(p->home_btn));
     adw_header_bar_pack_start(ADW_HEADER_BAR(hdr), open_btn);
     adw_header_bar_pack_start(ADW_HEADER_BAR(hdr), GTK_WIDGET(p->search_btn));
     adw_header_bar_pack_start(ADW_HEADER_BAR(hdr), GTK_WIDGET(p->history_btn));
-    adw_header_bar_pack_start(ADW_HEADER_BAR(hdr), GTK_WIDGET(p->queue_btn));
     adw_header_bar_pack_end(ADW_HEADER_BAR(hdr), GTK_WIDGET(p->volume_btn));
+    adw_header_bar_pack_end(ADW_HEADER_BAR(hdr), GTK_WIDGET(p->queue_btn));
+    adw_header_bar_pack_end(ADW_HEADER_BAR(hdr), GTK_WIDGET(p->sleep_btn));
+    adw_header_bar_pack_end(ADW_HEADER_BAR(hdr), GTK_WIDGET(p->lyrics_btn));
 
-    /* Start page */
-    GtkWidget *open_pill = gtk_button_new_with_label("Open Music…");
-    gtk_actionable_set_action_name(GTK_ACTIONABLE(open_pill), "win.open");
-    gtk_widget_add_css_class(open_pill, "pill");
-    gtk_widget_add_css_class(open_pill, "suggested-action");
-    GtkWidget *online_pill = gtk_button_new_with_label("Search Online");
-    gtk_widget_add_css_class(online_pill, "pill");
-    g_signal_connect(online_pill, "clicked", G_CALLBACK(on_online_pill), p);
-    GtkWidget *sbtns = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
-    gtk_widget_set_halign(sbtns, GTK_ALIGN_CENTER);
-    gtk_box_append(GTK_BOX(sbtns), open_pill);
-    gtk_box_append(GTK_BOX(sbtns), online_pill);
-    p->home_box = GTK_BOX(gtk_box_new(GTK_ORIENTATION_VERTICAL, 10));
-    GtkWidget *scontent = gtk_box_new(GTK_ORIENTATION_VERTICAL, 20);
-    gtk_box_append(GTK_BOX(scontent), sbtns);
-    gtk_box_append(GTK_BOX(scontent), GTK_WIDGET(p->home_box));
-    p->start_page = ADW_STATUS_PAGE(adw_status_page_new());
-    adw_status_page_set_icon_name(p->start_page, "audio-x-generic-symbolic");
-    adw_status_page_set_title(p->start_page, "Drop Music Here");
-    adw_status_page_set_description(p->start_page, "Play local files, folders, or search online");
-    adw_status_page_set_child(p->start_page, scontent);
+    /* Home / Start page */
+    p->home_box = GTK_BOX(gtk_box_new(GTK_ORIENTATION_VERTICAL, 0));
+    p->home_scroll = GTK_SCROLLED_WINDOW(gtk_scrolled_window_new());
+    gtk_widget_set_vexpand(GTK_WIDGET(p->home_scroll), TRUE);
+    gtk_scrolled_window_set_policy(p->home_scroll, GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_child(p->home_scroll, GTK_WIDGET(p->home_box));
 
     /* Playing view */
+    p->eyebrow_lbl = GTK_LABEL(gtk_label_new("NOW PLAYING"));
+    gtk_widget_add_css_class(GTK_WIDGET(p->eyebrow_lbl), "sur-eyebrow");
+    gtk_widget_set_halign(GTK_WIDGET(p->eyebrow_lbl), GTK_ALIGN_CENTER);
+
     GtkWidget *ph = gtk_image_new_from_icon_name("audio-x-generic-symbolic");
-    gtk_image_set_pixel_size(GTK_IMAGE(ph), 72);
+    gtk_image_set_pixel_size(GTK_IMAGE(ph), 76);
     gtk_widget_set_opacity(ph, 0.45);
     p->cover_picture = GTK_PICTURE(gtk_picture_new());
     gtk_picture_set_content_fit(p->cover_picture, GTK_CONTENT_FIT_COVER);
@@ -1892,7 +2637,7 @@ static SurPlayer *ensure_player(AdwApplication *app) {
     gtk_stack_add_named(p->cover_stack, ph, "placeholder");
     gtk_stack_add_named(p->cover_stack, GTK_WIDGET(p->cover_picture), "art");
     GtkWidget *cframe = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-    gtk_widget_set_size_request(cframe, 210, 210);
+    gtk_widget_set_size_request(cframe, 260, 260);
     gtk_widget_set_overflow(cframe, GTK_OVERFLOW_HIDDEN);
     gtk_widget_add_css_class(cframe, "sur-cover-frame");
     gtk_box_append(GTK_BOX(cframe), GTK_WIDGET(p->cover_stack));
@@ -1900,13 +2645,13 @@ static SurPlayer *ensure_player(AdwApplication *app) {
     p->save_stream_btn = GTK_BUTTON(gtk_button_new_from_icon_name("document-save-symbolic"));
     gtk_widget_set_halign(GTK_WIDGET(p->save_stream_btn), GTK_ALIGN_END);
     gtk_widget_set_valign(GTK_WIDGET(p->save_stream_btn), GTK_ALIGN_END);
-    gtk_widget_set_margin_end(GTK_WIDGET(p->save_stream_btn), 8);
-    gtk_widget_set_margin_bottom(GTK_WIDGET(p->save_stream_btn), 8);
+    gtk_widget_set_margin_end(GTK_WIDGET(p->save_stream_btn), 10);
+    gtk_widget_set_margin_bottom(GTK_WIDGET(p->save_stream_btn), 10);
     gtk_widget_set_visible(GTK_WIDGET(p->save_stream_btn), FALSE);
     gtk_widget_add_css_class(GTK_WIDGET(p->save_stream_btn), "sur-save-overlay");
 
     p->loading_spinner = GTK_SPINNER(gtk_spinner_new());
-    gtk_widget_set_size_request(GTK_WIDGET(p->loading_spinner), 28, 28);
+    gtk_widget_set_size_request(GTK_WIDGET(p->loading_spinner), 30, 30);
     gtk_widget_set_halign(GTK_WIDGET(p->loading_spinner), GTK_ALIGN_CENTER);
     gtk_widget_set_valign(GTK_WIDGET(p->loading_spinner), GTK_ALIGN_CENTER);
     gtk_widget_set_visible(GTK_WIDGET(p->loading_spinner), FALSE);
@@ -1916,6 +2661,64 @@ static SurPlayer *ensure_player(AdwApplication *app) {
     gtk_widget_set_halign(cov, GTK_ALIGN_CENTER);
     gtk_overlay_add_overlay(GTK_OVERLAY(cov), GTK_WIDGET(p->save_stream_btn));
     gtk_overlay_add_overlay(GTK_OVERLAY(cov), GTK_WIDGET(p->loading_spinner));
+
+    /* Synced Lyrics panel (same footprint as cover art) */
+    GtkWidget *lspin = gtk_spinner_new();
+    gtk_spinner_start(GTK_SPINNER(lspin));
+    GtkWidget *llbl = gtk_label_new("Fetching lyrics…");
+    gtk_widget_add_css_class(llbl, "sur-subtitle");
+    GtkWidget *lload = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+    gtk_widget_set_halign(lload, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(lload, GTK_ALIGN_CENTER);
+    gtk_box_append(GTK_BOX(lload), lspin);
+    gtk_box_append(GTK_BOX(lload), llbl);
+
+    p->lyrics_list = GTK_LIST_BOX(gtk_list_box_new());
+    gtk_list_box_set_selection_mode(p->lyrics_list, GTK_SELECTION_NONE);
+    gtk_widget_add_css_class(GTK_WIDGET(p->lyrics_list), "sur-lyrics-list");
+    p->lyrics_scroll = GTK_SCROLLED_WINDOW(gtk_scrolled_window_new());
+    gtk_scrolled_window_set_policy(p->lyrics_scroll, GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_child(p->lyrics_scroll, GTK_WIDGET(p->lyrics_list));
+    gtk_widget_set_margin_start(GTK_WIDGET(p->lyrics_scroll), 10);
+    gtk_widget_set_margin_end(GTK_WIDGET(p->lyrics_scroll), 10);
+    gtk_widget_set_margin_top(GTK_WIDGET(p->lyrics_scroll), 10);
+    gtk_widget_set_margin_bottom(GTK_WIDGET(p->lyrics_scroll), 10);
+
+    p->lyrics_plain_lbl = GTK_LABEL(gtk_label_new(""));
+    gtk_label_set_wrap(p->lyrics_plain_lbl, TRUE);
+    gtk_label_set_xalign(p->lyrics_plain_lbl, 0.0f);
+    gtk_widget_set_margin_start(GTK_WIDGET(p->lyrics_plain_lbl), 16);
+    gtk_widget_set_margin_end(GTK_WIDGET(p->lyrics_plain_lbl), 16);
+    gtk_widget_set_margin_top(GTK_WIDGET(p->lyrics_plain_lbl), 14);
+    gtk_widget_set_margin_bottom(GTK_WIDGET(p->lyrics_plain_lbl), 14);
+    GtkWidget *lpscroll = gtk_scrolled_window_new();
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(lpscroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(lpscroll), GTK_WIDGET(p->lyrics_plain_lbl));
+
+    GtkWidget *lempty = gtk_label_new("No lyrics found for this track");
+    gtk_widget_add_css_class(lempty, "sur-subtitle");
+    gtk_widget_set_halign(lempty, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign(lempty, GTK_ALIGN_CENTER);
+
+    p->lyrics_state_stack = GTK_STACK(gtk_stack_new());
+    gtk_stack_add_named(p->lyrics_state_stack, lload, "loading");
+    gtk_stack_add_named(p->lyrics_state_stack, GTK_WIDGET(p->lyrics_scroll), "synced");
+    gtk_stack_add_named(p->lyrics_state_stack, lpscroll, "plain");
+    gtk_stack_add_named(p->lyrics_state_stack, lempty, "empty");
+
+    GtkWidget *lpanel = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_set_size_request(lpanel, 280, 260);
+    gtk_widget_set_overflow(lpanel, GTK_OVERFLOW_HIDDEN);
+    gtk_widget_add_css_class(lpanel, "sur-lyrics-panel");
+    gtk_box_append(GTK_BOX(lpanel), GTK_WIDGET(p->lyrics_state_stack));
+    gtk_widget_set_vexpand(GTK_WIDGET(p->lyrics_state_stack), TRUE);
+
+    p->stage_stack = GTK_STACK(gtk_stack_new());
+    gtk_stack_set_transition_type(p->stage_stack, GTK_STACK_TRANSITION_TYPE_CROSSFADE);
+    gtk_stack_set_transition_duration(p->stage_stack, 180);
+    gtk_stack_add_named(p->stage_stack, cov, "cover");
+    gtk_stack_add_named(p->stage_stack, lpanel, "lyrics");
+    gtk_stack_set_visible_child_name(p->stage_stack, "cover");
 
     p->title_lbl = GTK_LABEL(gtk_label_new("Sur"));
     gtk_label_set_ellipsize(p->title_lbl, PANGO_ELLIPSIZE_END);
@@ -1969,16 +2772,17 @@ static SurPlayer *ensure_player(AdwApplication *app) {
     gtk_box_append(GTK_BOX(crow), cctr);
     gtk_box_append(GTK_BOX(crow), GTK_WIDGET(p->repeat_btn));
 
-    GtkWidget *pbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 18);
+    GtkWidget *pbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 16);
     gtk_widget_set_margin_start(pbox, 24); gtk_widget_set_margin_end(pbox, 24);
-    gtk_widget_set_margin_top(pbox, 14); gtk_widget_set_margin_bottom(pbox, 24);
+    gtk_widget_set_margin_top(pbox, 8); gtk_widget_set_margin_bottom(pbox, 22);
     gtk_widget_set_valign(pbox, GTK_ALIGN_CENTER);
-    gtk_box_append(GTK_BOX(pbox), cov);
+    gtk_box_append(GTK_BOX(pbox), GTK_WIDGET(p->eyebrow_lbl));
+    gtk_box_append(GTK_BOX(pbox), GTK_WIDGET(p->stage_stack));
     gtk_box_append(GTK_BOX(pbox), mbox);
     gtk_box_append(GTK_BOX(pbox), sbox);
     gtk_box_append(GTK_BOX(pbox), crow);
     GtkWidget *pclamp = adw_clamp_new();
-    adw_clamp_set_maximum_size(ADW_CLAMP(pclamp), 420);
+    adw_clamp_set_maximum_size(ADW_CLAMP(pclamp), 430);
     adw_clamp_set_child(ADW_CLAMP(pclamp), pbox);
 
     /* Online view */
@@ -2006,7 +2810,7 @@ static SurPlayer *ensure_player(AdwApplication *app) {
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(oscroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(oscroll), GTK_WIDGET(p->online_list));
     char *ddir = sur_download_dir();
-    char *hint_txt = g_strdup_printf("Saves best native audio (.opus / .m4a) with cover art to %s", ddir);
+    char *hint_txt = g_strdup_printf("Fast chunked downloads (.m4a / .opus + cover art) to %s", ddir);
     GtkWidget *shint = gtk_label_new(hint_txt);
     g_free(ddir); g_free(hint_txt);
     gtk_label_set_ellipsize(GTK_LABEL(shint), PANGO_ELLIPSIZE_MIDDLE);
@@ -2061,15 +2865,79 @@ static SurPlayer *ensure_player(AdwApplication *app) {
     gtk_box_append(GTK_BOX(hbox), hhdr);
     gtk_box_append(GTK_BOX(hbox), hscroll);
 
-    /* Stack + Queue SplitView */
+    /* Stack */
     p->stack = GTK_STACK(gtk_stack_new());
+    gtk_widget_set_vexpand(GTK_WIDGET(p->stack), TRUE);
     gtk_stack_set_transition_type(p->stack, GTK_STACK_TRANSITION_TYPE_CROSSFADE);
     gtk_stack_set_transition_duration(p->stack, 180);
-    gtk_stack_add_named(p->stack, GTK_WIDGET(p->start_page), "start");
+    gtk_stack_add_named(p->stack, GTK_WIDGET(p->home_scroll), "start");
     gtk_stack_add_named(p->stack, pclamp, "playing");
     gtk_stack_add_named(p->stack, obox, "online");
     gtk_stack_add_named(p->stack, hbox, "history");
 
+    /* Persistent Adaptive Mini-Player Bar */
+    p->mini_art = GTK_PICTURE(gtk_picture_new());
+    gtk_picture_set_content_fit(p->mini_art, GTK_CONTENT_FIT_COVER);
+    gtk_widget_set_size_request(GTK_WIDGET(p->mini_art), 40, 40);
+    gtk_widget_set_overflow(GTK_WIDGET(p->mini_art), GTK_OVERFLOW_HIDDEN);
+    gtk_widget_add_css_class(GTK_WIDGET(p->mini_art), "sur-mini-thumb");
+
+    p->mini_title = GTK_LABEL(gtk_label_new(""));
+    gtk_label_set_ellipsize(p->mini_title, PANGO_ELLIPSIZE_END);
+    gtk_widget_set_halign(GTK_WIDGET(p->mini_title), GTK_ALIGN_START);
+    gtk_widget_add_css_class(GTK_WIDGET(p->mini_title), "heading");
+    p->mini_sub = GTK_LABEL(gtk_label_new(""));
+    gtk_label_set_ellipsize(p->mini_sub, PANGO_ELLIPSIZE_END);
+    gtk_widget_set_halign(GTK_WIDGET(p->mini_sub), GTK_ALIGN_START);
+    gtk_widget_add_css_class(GTK_WIDGET(p->mini_sub), "sur-time");
+    GtkWidget *mcol = gtk_box_new(GTK_ORIENTATION_VERTICAL, 1);
+    gtk_widget_set_hexpand(mcol, TRUE);
+    gtk_box_append(GTK_BOX(mcol), GTK_WIDGET(p->mini_title));
+    gtk_box_append(GTK_BOX(mcol), GTK_WIDGET(p->mini_sub));
+
+    GtkWidget *mclick_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    gtk_widget_set_hexpand(mclick_box, TRUE);
+    gtk_box_append(GTK_BOX(mclick_box), GTK_WIDGET(p->mini_art));
+    gtk_box_append(GTK_BOX(mclick_box), mcol);
+    GtkWidget *mexpand_btn = gtk_button_new();
+    gtk_button_set_child(GTK_BUTTON(mexpand_btn), mclick_box);
+    gtk_widget_add_css_class(mexpand_btn, "flat");
+    gtk_widget_set_hexpand(mexpand_btn, TRUE);
+    g_signal_connect(mexpand_btn, "clicked", G_CALLBACK(on_mini_expand), p);
+
+    p->mini_play_btn = make_icon_btn("media-playback-start-symbolic", "Play / Pause");
+    GtkButton *mini_next_btn = make_icon_btn("media-skip-forward-symbolic", "Next");
+    g_signal_connect(p->mini_play_btn, "clicked", G_CALLBACK(on_play_clicked), p);
+    g_signal_connect(mini_next_btn, "clicked", G_CALLBACK(on_next_clicked), p);
+
+    GtkWidget *mrow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+    gtk_widget_set_margin_start(mrow, 6); gtk_widget_set_margin_end(mrow, 6);
+    gtk_widget_set_margin_top(mrow, 4); gtk_widget_set_margin_bottom(mrow, 4);
+    gtk_box_append(GTK_BOX(mrow), mexpand_btn);
+    gtk_box_append(GTK_BOX(mrow), GTK_WIDGET(p->mini_play_btn));
+    gtk_box_append(GTK_BOX(mrow), GTK_WIDGET(mini_next_btn));
+
+    p->mini_progress = GTK_PROGRESS_BAR(gtk_progress_bar_new());
+    gtk_widget_add_css_class(GTK_WIDGET(p->mini_progress), "sur-mini-progress");
+
+    GtkWidget *mcard = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_set_overflow(mcard, GTK_OVERFLOW_HIDDEN);
+    gtk_widget_add_css_class(mcard, "sur-mini-bar");
+    gtk_widget_set_margin_start(mcard, 12); gtk_widget_set_margin_end(mcard, 12);
+    gtk_widget_set_margin_bottom(mcard, 10);
+    gtk_box_append(GTK_BOX(mcard), mrow);
+    gtk_box_append(GTK_BOX(mcard), GTK_WIDGET(p->mini_progress));
+
+    p->mini_revealer = gtk_revealer_new();
+    gtk_revealer_set_transition_type(GTK_REVEALER(p->mini_revealer), GTK_REVEALER_TRANSITION_TYPE_SLIDE_UP);
+    gtk_revealer_set_reveal_child(GTK_REVEALER(p->mini_revealer), FALSE);
+    gtk_revealer_set_child(GTK_REVEALER(p->mini_revealer), mcard);
+
+    GtkWidget *main_col = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_box_append(GTK_BOX(main_col), GTK_WIDGET(p->stack));
+    gtk_box_append(GTK_BOX(main_col), p->mini_revealer);
+
+    /* Queue + Auto-Radio Sidebar */
     GtkWidget *qhead = gtk_label_new("Up Next");
     gtk_widget_set_halign(qhead, GTK_ALIGN_START);
     gtk_widget_set_hexpand(qhead, TRUE);
@@ -2078,9 +2946,21 @@ static SurPlayer *ensure_player(AdwApplication *app) {
     gtk_widget_add_css_class(GTK_WIDGET(p->queue_count_lbl), "sur-time");
     GtkWidget *qhr = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_set_margin_start(qhr, 12); gtk_widget_set_margin_end(qhr, 12);
-    gtk_widget_set_margin_top(qhr, 12); gtk_widget_set_margin_bottom(qhr, 6);
+    gtk_widget_set_margin_top(qhr, 12); gtk_widget_set_margin_bottom(qhr, 2);
     gtk_box_append(GTK_BOX(qhr), qhead);
     gtk_box_append(GTK_BOX(qhr), GTK_WIDGET(p->queue_count_lbl));
+
+    p->radio_toggle = GTK_TOGGLE_BUTTON(gtk_toggle_button_new_with_label("✦ Auto-Radio"));
+    gtk_toggle_button_set_active(p->radio_toggle, TRUE);
+    gtk_widget_add_css_class(GTK_WIDGET(p->radio_toggle), "flat");
+    gtk_widget_add_css_class(GTK_WIDGET(p->radio_toggle), "sur-radio-pill");
+    gtk_widget_add_css_class(GTK_WIDGET(p->radio_toggle), "sur-toggle-active");
+    gtk_widget_set_halign(GTK_WIDGET(p->radio_toggle), GTK_ALIGN_START);
+    gtk_widget_set_margin_start(GTK_WIDGET(p->radio_toggle), 10);
+    gtk_widget_set_margin_bottom(GTK_WIDGET(p->radio_toggle), 4);
+    gtk_widget_set_tooltip_text(GTK_WIDGET(p->radio_toggle),
+                                "Automatically queue related tracks when online playback ends");
+
     p->queue_list = GTK_LIST_BOX(gtk_list_box_new());
     gtk_list_box_set_selection_mode(p->queue_list, GTK_SELECTION_NONE);
     gtk_widget_add_css_class(GTK_WIDGET(p->queue_list), "sur-queue-list");
@@ -2089,17 +2969,18 @@ static SurPlayer *ensure_player(AdwApplication *app) {
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(qscroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(qscroll), GTK_WIDGET(p->queue_list));
     GtkWidget *qside = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
-    gtk_widget_set_size_request(qside, 240, -1);
+    gtk_widget_set_size_request(qside, 250, -1);
     gtk_widget_add_css_class(qside, "sur-queue-sidebar");
     gtk_box_append(GTK_BOX(qside), qhr);
+    gtk_box_append(GTK_BOX(qside), GTK_WIDGET(p->radio_toggle));
     gtk_box_append(GTK_BOX(qside), qscroll);
 
     p->split = ADW_OVERLAY_SPLIT_VIEW(adw_overlay_split_view_new());
     adw_overlay_split_view_set_sidebar_position(p->split, GTK_PACK_END);
     adw_overlay_split_view_set_show_sidebar(p->split, FALSE);
-    adw_overlay_split_view_set_max_sidebar_width(p->split, 270.0);
-    adw_overlay_split_view_set_min_sidebar_width(p->split, 220.0);
-    adw_overlay_split_view_set_content(p->split, GTK_WIDGET(p->stack));
+    adw_overlay_split_view_set_max_sidebar_width(p->split, 280.0);
+    adw_overlay_split_view_set_min_sidebar_width(p->split, 230.0);
+    adw_overlay_split_view_set_content(p->split, main_col);
     adw_overlay_split_view_set_sidebar(p->split, qside);
 
     GtkWidget *tb = adw_toolbar_view_new();
@@ -2130,8 +3011,11 @@ static SurPlayer *ensure_player(AdwApplication *app) {
     g_signal_connect(p->seek_scale, "change-value", G_CALLBACK(on_seek_change), p);
     g_signal_connect(p->queue_btn, "toggled", G_CALLBACK(on_queue_toggled), p);
     g_signal_connect(p->split, "notify::show-sidebar", G_CALLBACK(on_split_changed), p);
+    g_signal_connect(p->home_btn, "toggled", G_CALLBACK(on_home_toggled), p);
     g_signal_connect(p->search_btn, "toggled", G_CALLBACK(on_search_toggled), p);
     g_signal_connect(p->history_btn, "toggled", G_CALLBACK(on_history_toggled), p);
+    g_signal_connect(p->lyrics_btn, "toggled", G_CALLBACK(on_lyrics_toggled), p);
+    g_signal_connect(p->radio_toggle, "toggled", G_CALLBACK(on_radio_toggled), p);
     g_signal_connect(p->hist_recent_tab, "toggled", G_CALLBACK(on_hist_tab_toggled), p);
     g_signal_connect(p->hist_dl_tab, "toggled", G_CALLBACK(on_hist_tab_toggled), p);
     g_signal_connect(p->hist_clear_btn, "clicked", G_CALLBACK(on_hist_clear), p);

@@ -151,6 +151,30 @@ static void test_palette_and_css(void) {
     g_object_unref(pb);
 }
 
+static void test_lrc_and_vinyl_palette(void) {
+    const char *sample =
+        "[00:12.50] First line\n"
+        "[00:05.00][01:02.25] Repeated chorus\n"
+        "[00:20] Plain seconds\n"
+        "[ar:Artist]\n";
+    GPtrArray *lines = sur_lyrics_parse_lrc(sample);
+    assert(lines->len == 4);
+    SurLyricsLine *l0 = g_ptr_array_index(lines, 0);
+    SurLyricsLine *l1 = g_ptr_array_index(lines, 1);
+    SurLyricsLine *l2 = g_ptr_array_index(lines, 2);
+    SurLyricsLine *l3 = g_ptr_array_index(lines, 3);
+    assert(l0->time_ms == 5000 && strcmp(l0->text, "Repeated chorus") == 0);
+    assert(l1->time_ms == 12500 && strcmp(l1->text, "First line") == 0);
+    assert(l2->time_ms == 20000 && strcmp(l2->text, "Plain seconds") == 0);
+    assert(l3->time_ms == 62250 && strcmp(l3->text, "Repeated chorus") == 0);
+    g_ptr_array_unref(lines);
+
+    SurVinylPalette p1, p2;
+    sur_vinyl_palette_for_track("Midnight Rain", "Calm Keys", &p1);
+    sur_vinyl_palette_for_track("midnight rain", "calm keys", &p2);
+    assert(memcmp(&p1, &p2, sizeof(p1)) == 0);
+}
+
 int main(void) {
     test_natural_sort();
     test_audio_extensions();
@@ -158,6 +182,7 @@ int main(void) {
     test_online_parsers();
     test_history_roundtrip();
     test_palette_and_css();
+    test_lrc_and_vinyl_palette();
     printf("All Sur-Nano unit tests passed!\n");
     return 0;
 }

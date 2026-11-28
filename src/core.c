@@ -262,6 +262,9 @@ SurTrack *sur_track_new_local(const char *path) {
     SurTrack *t = g_new0(SurTrack, 1);
     t->is_online = false;
     t->path_or_url = g_strdup(path);
+    char *ddir = sur_download_dir();
+    t->is_downloaded = (ddir && path && g_str_has_prefix(path, ddir));
+    g_free(ddir);
     t->title = sur_title_from_path(path);
     t->codec = sur_codec_from_path(path);
     t->duration_secs = -1;
@@ -272,7 +275,9 @@ SurTrack *sur_track_new_online(const char *url, const char *title, const char *a
                                int64_t duration_secs, const char *thumbnail) {
     SurTrack *t = g_new0(SurTrack, 1);
     t->is_online = true;
+    t->is_downloaded = false;
     t->path_or_url = g_strdup(url);
+    t->page_url = g_strdup(url);
     t->title = g_strdup(title && title[0] ? title : "Online Track");
     t->artist = (artist && artist[0]) ? g_strdup(artist) : NULL;
     t->thumbnail = (thumbnail && thumbnail[0]) ? g_strdup(thumbnail) : NULL;
@@ -285,7 +290,9 @@ SurTrack *sur_track_copy(const SurTrack *src) {
     if (!src) return NULL;
     SurTrack *t = g_new0(SurTrack, 1);
     t->is_online = src->is_online;
+    t->is_downloaded = src->is_downloaded;
     t->path_or_url = g_strdup(src->path_or_url);
+    t->page_url = g_strdup(src->page_url);
     t->thumbnail = g_strdup(src->thumbnail);
     t->title = g_strdup(src->title);
     t->artist = g_strdup(src->artist);
@@ -298,6 +305,7 @@ SurTrack *sur_track_copy(const SurTrack *src) {
 void sur_track_free(SurTrack *t) {
     if (!t) return;
     g_free(t->path_or_url);
+    g_free(t->page_url);
     g_free(t->thumbnail);
     g_free(t->title);
     g_free(t->artist);
@@ -310,7 +318,9 @@ char *sur_track_subtitle(const SurTrack *t) {
     if (!t) return g_strdup("");
     bool has_a = t->artist && t->artist[0];
     bool has_b = t->album && t->album[0];
-    if (has_a && has_b) return g_strdup_printf("%s — %s", t->artist, t->album);
+    /* Avoid redundant "Artist — Title" when album tag matches track title */
+    if (has_b && t->title && g_ascii_strcasecmp(t->album, t->title) == 0) has_b = false;
+    if (has_a && has_b) return g_strdup_printf("%s · %s", t->artist, t->album);
     if (has_a) return g_strdup(t->artist);
     if (has_b) return g_strdup(t->album);
     return t->is_online ? g_strdup("Online Stream") : folder_label(t->path_or_url);
@@ -506,6 +516,48 @@ static char *history_key(const SurHistoryItem *item) {
     return g_strdup_printf("%c:%s", item->is_online ? 'O' : 'L', item->path_or_url);
 }
 
+static char *normalize_meta_key(const char *s) {
+    if (!s || !s[0]) return g_strdup("");
+    GString *out = g_string_new(NULL);
+    bool prev_sp = true;
+    for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+        if (*p >= 0x80) {
+            g_string_append_c(out, (char)*p);
+            prev_sp = false;
+        } else if (g_ascii_isalnum((char)*p)) {
+            g_string_append_c(out, g_ascii_tolower((char)*p));
+            prev_sp = false;
+        } else if (!prev_sp) {
+            g_string_append_c(out, ' ');
+            prev_sp = true;
+        }
+    }
+    if (out->len > 0 && out->str[out->len - 1] == ' ')
+        g_string_truncate(out, out->len - 1);
+    return g_string_free(out, FALSE);
+}
+
+static bool same_history_entry(const SurHistoryItem *a, const SurHistoryItem *b) {
+    if (a->path_or_url && b->path_or_url && strcmp(a->path_or_url, b->path_or_url) == 0)
+        return true;
+    char *ta = normalize_meta_key(a->title);
+    char *tb = normalize_meta_key(b->title);
+    bool match = false;
+    if (ta[0] && strcmp(ta, tb) == 0) {
+        char *aa = normalize_meta_key(a->artist_or_sub);
+        char *ab = normalize_meta_key(b->artist_or_sub);
+        if (!aa[0] || !ab[0] || strcmp(aa, ab) == 0 ||
+            strcmp(aa, "sur") == 0 || strcmp(ab, "sur") == 0) {
+            match = true;
+        }
+        g_free(aa);
+        g_free(ab);
+    }
+    g_free(ta);
+    g_free(tb);
+    return match;
+}
+
 char *sur_history_serialize(GPtrArray *items) {
     GString *out = g_string_new(NULL);
     for (guint i = 0; i < items->len; i++) {
@@ -572,14 +624,20 @@ void sur_history_prepend_file(const char *file_path, SurHistoryItem *entry) {
     GPtrArray *items = sur_history_parse(contents);
     g_free(contents);
 
-    char *key = history_key(entry);
     for (guint i = 0; i < items->len; ) {
-        char *ek = history_key(g_ptr_array_index(items, i));
-        if (strcmp(ek, key) == 0) g_ptr_array_remove_index(items, i);
-        else i++;
-        g_free(ek);
+        SurHistoryItem *ex = g_ptr_array_index(items, i);
+        if (same_history_entry(ex, entry)) {
+            if ((!entry->thumbnail || !entry->thumbnail[0]) && ex->thumbnail && ex->thumbnail[0]) {
+                g_free(entry->thumbnail);
+                entry->thumbnail = g_strdup(ex->thumbnail);
+            }
+            if (entry->duration_secs < 0 && ex->duration_secs >= 0)
+                entry->duration_secs = ex->duration_secs;
+            g_ptr_array_remove_index(items, i);
+        } else {
+            i++;
+        }
     }
-    g_free(key);
 
     g_ptr_array_insert(items, 0, entry);
     while (items->len > SUR_MAX_HISTORY) g_ptr_array_remove_index(items, items->len - 1);
@@ -657,6 +715,17 @@ GPtrArray *sur_history_load(size_t limit, bool include_gnome_recent) {
             g_ptr_array_remove_index(items, i);
             continue;
         }
+        bool dup = false;
+        for (guint j = 0; j < i; j++) {
+            if (same_history_entry(g_ptr_array_index(items, j), it)) {
+                dup = true;
+                break;
+            }
+        }
+        if (dup) {
+            g_ptr_array_remove_index(items, i);
+            continue;
+        }
         g_hash_table_add(seen, history_key(it));
         i++;
     }
@@ -694,6 +763,69 @@ GPtrArray *sur_history_load(size_t limit, bool include_gnome_recent) {
     g_hash_table_unref(seen);
     while (items->len > limit) g_ptr_array_remove_index(items, items->len - 1);
     return items;
+}
+
+/* ── Persistent Saved-URL Offline Map ───────────────────────────────────── */
+
+static char *saved_map_file_path(void) {
+    return g_build_filename(g_get_user_data_dir(), "sur", "saved_map.tsv", NULL);
+}
+
+GHashTable *sur_saved_map_load(void) {
+    GHashTable *map = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+    char *fp = saved_map_file_path();
+    char *contents = NULL;
+    if (g_file_get_contents(fp, &contents, NULL, NULL) && contents) {
+        char sep[2] = {SUR_SEP, '\0'};
+        char **lines = g_strsplit(contents, "\n", -1);
+        for (int i = 0; lines[i]; i++) {
+            if (!lines[i][0]) continue;
+            char **parts = g_strsplit(lines[i], sep, 2);
+            if (g_strv_length(parts) == 2 && parts[0][0] && parts[1][0] &&
+                g_file_test(parts[1], G_FILE_TEST_IS_REGULAR)) {
+                g_hash_table_replace(map, g_strdup(parts[0]), g_strdup(parts[1]));
+            }
+            g_strfreev(parts);
+        }
+        g_strfreev(lines);
+        g_free(contents);
+    }
+    g_free(fp);
+    return map;
+}
+
+void sur_saved_map_record(const char *page_url, const char *local_path) {
+    if (!page_url || !page_url[0] || !local_path || !local_path[0]) return;
+    GHashTable *map = sur_saved_map_load();
+    char *cu = sanitize_field(page_url);
+    char *cp = sanitize_field(local_path);
+    g_hash_table_replace(map, cu, cp);
+
+    GString *out = g_string_new(NULL);
+    GHashTableIter it;
+    gpointer k, v;
+    g_hash_table_iter_init(&it, map);
+    while (g_hash_table_iter_next(&it, &k, &v)) {
+        g_string_append_printf(out, "%s%c%s\n", (const char *)k, SUR_SEP, (const char *)v);
+    }
+
+    char *fp = saved_map_file_path();
+    char *dir = g_path_get_dirname(fp);
+    g_mkdir_with_parents(dir, 0755);
+    g_file_set_contents(fp, out->str, (gssize)out->len, NULL);
+    g_free(dir);
+    g_free(fp);
+    g_string_free(out, TRUE);
+    g_hash_table_unref(map);
+}
+
+char *sur_saved_map_resolve(const char *page_url) {
+    if (!page_url || !page_url[0]) return NULL;
+    GHashTable *map = sur_saved_map_load();
+    const char *hit = g_hash_table_lookup(map, page_url);
+    char *res = (hit && g_file_test(hit, G_FILE_TEST_IS_REGULAR)) ? g_strdup(hit) : NULL;
+    g_hash_table_unref(map);
+    return res;
 }
 
 /* ── Online yt-dlp integration ──────────────────────────────────────────── */
@@ -924,7 +1056,46 @@ GPtrArray *sur_online_search(const char *query, GCancellable *cancel, char **out
     return results;
 }
 
+typedef struct {
+    SurResolvedStream *stream;
+    gint64 fetched_us;
+} CachedResolve;
+
+static GMutex g_resolve_cache_lock;
+static GHashTable *g_resolve_cache = NULL;
+
+static void cached_resolve_free(gpointer d) {
+    CachedResolve *c = d;
+    if (!c) return;
+    sur_resolved_stream_free(c->stream);
+    g_free(c);
+}
+
+static SurResolvedStream *resolved_stream_copy(const SurResolvedStream *s) {
+    if (!s) return NULL;
+    SurResolvedStream *c = g_new0(SurResolvedStream, 1);
+    c->stream_url = g_strdup(s->stream_url);
+    c->title = g_strdup(s->title);
+    c->artist = g_strdup(s->artist);
+    c->thumbnail = g_strdup(s->thumbnail);
+    c->codec = g_strdup(s->codec);
+    c->duration_secs = s->duration_secs;
+    return c;
+}
+
 SurResolvedStream *sur_online_resolve(const char *page_url, GCancellable *cancel, char **out_err) {
+    gint64 now = g_get_monotonic_time();
+    g_mutex_lock(&g_resolve_cache_lock);
+    if (g_resolve_cache) {
+        CachedResolve *hit = g_hash_table_lookup(g_resolve_cache, page_url);
+        if (hit && (now - hit->fetched_us) < (30LL * 60 * 1000000)) {
+            SurResolvedStream *copy = resolved_stream_copy(hit->stream);
+            g_mutex_unlock(&g_resolve_cache_lock);
+            return copy;
+        }
+    }
+    g_mutex_unlock(&g_resolve_cache_lock);
+
     char *ytdlp = sur_find_yt_dlp();
     if (!ytdlp) {
         if (out_err) *out_err = g_strdup("yt-dlp not found.");
@@ -946,6 +1117,18 @@ SurResolvedStream *sur_online_resolve(const char *page_url, GCancellable *cancel
         if (nl) *nl = '\0';
         res = sur_parse_resolved_line(out);
     }
+    if (res) {
+        g_mutex_lock(&g_resolve_cache_lock);
+        if (!g_resolve_cache)
+            g_resolve_cache = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, cached_resolve_free);
+        if (g_hash_table_size(g_resolve_cache) > 48)
+            g_hash_table_remove_all(g_resolve_cache);
+        CachedResolve *cr = g_new0(CachedResolve, 1);
+        cr->stream = resolved_stream_copy(res);
+        cr->fetched_us = g_get_monotonic_time();
+        g_hash_table_replace(g_resolve_cache, g_strdup(page_url), cr);
+        g_mutex_unlock(&g_resolve_cache_lock);
+    }
     if (!res && out_err) *out_err = last_line_or(err, "Could not resolve audio stream");
     g_free(out);
     g_free(err);
@@ -964,8 +1147,10 @@ char *sur_online_download(const char *page_url, const char *dest_dir, GCancellab
     char *tmpl = g_build_filename(dest_dir, "%(title)s.%(ext)s", NULL);
     const char *argv[] = {
         ytdlp, "-4", "--socket-timeout", "15",
-        "-f", "bestaudio[ext=opus]/bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio",
+        "-N", "4", "--http-chunk-size", "512K",
+        "-f", "bestaudio[ext=m4a]/bestaudio[ext=opus]/bestaudio[ext=webm]/bestaudio",
         "-x", "--audio-format", "best", "--embed-thumbnail", "--add-metadata",
+        "--parse-metadata", "title:%(album)s",
         "--no-playlist", "--no-warnings", "--print", "after_move:filepath",
         "-o", tmpl, page_url, NULL
     };
@@ -984,6 +1169,273 @@ char *sur_online_download(const char *page_url, const char *dest_dir, GCancellab
     g_free(tmpl);
     g_free(ytdlp);
     return saved;
+}
+
+static char *extract_yt_video_id(const char *url) {
+    if (!url) return NULL;
+    const char *p = strstr(url, "v=");
+    if (p) {
+        p += 2;
+    } else if ((p = strstr(url, "youtu.be/")) != NULL) {
+        p += 9;
+    } else if ((p = strstr(url, "/shorts/")) != NULL) {
+        p += 8;
+    } else {
+        return NULL;
+    }
+    size_t n = 0;
+    while (p[n] && (g_ascii_isalnum(p[n]) || p[n] == '-' || p[n] == '_') && n < 16) n++;
+    return n >= 8 ? g_strndup(p, n) : NULL;
+}
+
+GPtrArray *sur_online_related(const char *page_url, GCancellable *cancel) {
+    char *vid = extract_yt_video_id(page_url);
+    if (!vid) return g_ptr_array_new_with_free_func((GDestroyNotify)sur_search_result_free);
+    char *ytdlp = sur_find_yt_dlp();
+    if (!ytdlp) {
+        g_free(vid);
+        return g_ptr_array_new_with_free_func((GDestroyNotify)sur_search_result_free);
+    }
+    char *mix_url = g_strdup_printf("https://www.youtube.com/watch?v=%s&list=RD%s", vid, vid);
+    char *tmpl = g_strdup_printf(
+        "%%(title)s%c%%(channel,uploader,artist)s%c%%(duration)s%c%%(webpage_url,url)s%c%%(thumbnail)s",
+        SUR_SEP, SUR_SEP, SUR_SEP, SUR_SEP);
+    const char *argv[] = {
+        ytdlp, "-4", "--socket-timeout", "10",
+        "--flat-playlist", "--playlist-end", "12",
+        "--no-warnings", "--ignore-errors", "--print", tmpl, mix_url, NULL
+    };
+    char *out = NULL, *err = NULL;
+    run_cmd_capture(argv, cancel, &out, &err);
+    GPtrArray *results = sur_parse_search_output(out);
+    /* Filter out the seed video itself and very short/long non-music clips */
+    for (guint i = 0; i < results->len; ) {
+        SurSearchResult *r = g_ptr_array_index(results, i);
+        if ((r->page_url && strstr(r->page_url, vid) != NULL) ||
+            (r->duration_secs > 0 && (r->duration_secs < 30 || r->duration_secs > 1200))) {
+            g_ptr_array_remove_index(results, i);
+        } else {
+            i++;
+        }
+    }
+    g_free(out);
+    g_free(err);
+    g_free(tmpl);
+    g_free(mix_url);
+    g_free(ytdlp);
+    g_free(vid);
+    return results;
+}
+
+/* ── Synced Lyrics (LRCLIB) ─────────────────────────────────────────────── */
+
+void sur_lyrics_line_free(SurLyricsLine *l) {
+    if (!l) return;
+    g_free(l->text);
+    g_free(l);
+}
+
+void sur_lyrics_free(SurLyrics *ly) {
+    if (!ly) return;
+    g_clear_pointer(&ly->synced, g_ptr_array_unref);
+    g_free(ly->plain);
+    g_free(ly);
+}
+
+static int cmp_lyric_time(const void *a, const void *b) {
+    const SurLyricsLine *la = *(const SurLyricsLine *const *)a;
+    const SurLyricsLine *lb = *(const SurLyricsLine *const *)b;
+    return (la->time_ms > lb->time_ms) - (la->time_ms < lb->time_ms);
+}
+
+GPtrArray *sur_lyrics_parse_lrc(const char *lrc_text) {
+    GPtrArray *out = g_ptr_array_new_with_free_func((GDestroyNotify)sur_lyrics_line_free);
+    if (!lrc_text || !lrc_text[0]) return out;
+    char **lines = g_strsplit(lrc_text, "\n", -1);
+    for (int i = 0; lines[i]; i++) {
+        const char *p = lines[i];
+        int64_t times[8];
+        int nt = 0;
+        while (*p == '[' && nt < 8) {
+            const char *q = p + 1;
+            if (!g_ascii_isdigit(*q)) break;
+            char *end1 = NULL;
+            long mins = strtol(q, &end1, 10);
+            if (!end1 || *end1 != ':') break;
+            char *end2 = NULL;
+            long secs = strtol(end1 + 1, &end2, 10);
+            if (!end2) break;
+            long ms = 0;
+            if (*end2 == '.' || *end2 == ':') {
+                const char *f = end2 + 1;
+                int digits = 0;
+                while (g_ascii_isdigit(f[digits]) && digits < 3) {
+                    ms = ms * 10 + (f[digits] - '0');
+                    digits++;
+                }
+                while (digits < 3) { ms *= 10; digits++; }
+                while (g_ascii_isdigit(*f)) f++;
+                end2 = (char *)f;
+            }
+            if (*end2 != ']') break;
+            times[nt++] = (int64_t)mins * 60000LL + (int64_t)secs * 1000LL + (int64_t)ms;
+            p = end2 + 1;
+        }
+        if (nt == 0) continue;
+        char *txt = g_strstrip(g_strdup(p));
+        if (txt[0]) {
+            for (int k = 0; k < nt; k++) {
+                SurLyricsLine *ln = g_new0(SurLyricsLine, 1);
+                ln->time_ms = times[k];
+                ln->text = g_strdup(txt);
+                g_ptr_array_add(out, ln);
+            }
+        }
+        g_free(txt);
+    }
+    g_strfreev(lines);
+    if (out->len > 1) g_ptr_array_sort(out, cmp_lyric_time);
+    return out;
+}
+
+static char *json_extract_string(const char *json, const char *key) {
+    if (!json || !key) return NULL;
+    char *needle = g_strdup_printf("\"%s\"", key);
+    const char *p = strstr(json, needle);
+    g_free(needle);
+    if (!p) return NULL;
+    p += strlen(key) + 2;
+    while (*p && g_ascii_isspace(*p)) p++;
+    if (*p != ':') return NULL;
+    p++;
+    while (*p && g_ascii_isspace(*p)) p++;
+    if (*p != '"') return NULL; /* null or non-string */
+    p++;
+    GString *out = g_string_new(NULL);
+    while (*p && *p != '"') {
+        if (*p == '\\' && p[1]) {
+            p++;
+            switch (*p) {
+                case 'n': g_string_append_c(out, '\n'); break;
+                case 'r': break;
+                case 't': g_string_append_c(out, '\t'); break;
+                case '"': g_string_append_c(out, '"'); break;
+                case '\\': g_string_append_c(out, '\\'); break;
+                case '/': g_string_append_c(out, '/'); break;
+                case 'u': {
+                    if (p[1] && p[2] && p[3] && p[4]) {
+                        char hex[5] = {p[1], p[2], p[3], p[4], '\0'};
+                        gunichar ch = (gunichar)strtoul(hex, NULL, 16);
+                        char ubuf[8];
+                        int ulen = g_unichar_to_utf8(ch, ubuf);
+                        g_string_append_len(out, ubuf, ulen);
+                        p += 4;
+                    }
+                    break;
+                }
+                default: g_string_append_c(out, *p); break;
+            }
+            p++;
+        } else {
+            g_string_append_c(out, *p++);
+        }
+    }
+    char *res = g_string_free(out, FALSE);
+    if (!res[0]) { g_free(res); return NULL; }
+    return res;
+}
+
+static char *clean_lyric_title(const char *raw) {
+    if (!raw) return g_strdup("");
+    char *s = g_strdup(raw);
+    /* Cut off everything after '|' or '—' or ' - Full' style YouTube suffixes */
+    char *pipe = strchr(s, '|');
+    if (pipe && pipe > s + 2) *pipe = '\0';
+    /* Strip parenthetical/bracketed tags like (Official Video) or [4K] */
+    GString *out = g_string_new(NULL);
+    int depth_p = 0, depth_b = 0;
+    for (const char *p = s; *p; p++) {
+        if (*p == '(') { depth_p++; continue; }
+        if (*p == ')' && depth_p > 0) { depth_p--; continue; }
+        if (*p == '[') { depth_b++; continue; }
+        if (*p == ']' && depth_b > 0) { depth_b--; continue; }
+        if (depth_p == 0 && depth_b == 0) g_string_append_c(out, *p);
+    }
+    g_free(s);
+    char *res = g_strstrip(g_string_free(out, FALSE));
+    return res[0] ? res : (g_free(res), g_strdup(raw));
+}
+
+static char *curl_get_text(const char *url, GCancellable *cancel) {
+    const char *argv[] = {
+        "curl", "-4", "-fsSL", "--max-time", "8", "-A", "Sur/1.1 (https://github.com/dashaneka/Sur)",
+        url, NULL
+    };
+    char *out = NULL, *err = NULL;
+    bool ok = run_cmd_capture(argv, cancel, &out, &err);
+    g_free(err);
+    if (!ok || !out || !out[0]) {
+        g_free(out);
+        return NULL;
+    }
+    return out;
+}
+
+static SurLyrics *lyrics_from_json(const char *json) {
+    if (!json || !json[0]) return NULL;
+    char *synced_raw = json_extract_string(json, "syncedLyrics");
+    char *plain_raw = json_extract_string(json, "plainLyrics");
+    if (!synced_raw && !plain_raw) return NULL;
+    SurLyrics *ly = g_new0(SurLyrics, 1);
+    ly->synced = sur_lyrics_parse_lrc(synced_raw);
+    ly->plain = plain_raw;
+    g_free(synced_raw);
+    if ((!ly->synced || ly->synced->len == 0) && (!ly->plain || !ly->plain[0])) {
+        sur_lyrics_free(ly);
+        return NULL;
+    }
+    return ly;
+}
+
+SurLyrics *sur_lyrics_fetch(const char *title, const char *artist, int64_t duration_secs, GCancellable *cancel) {
+    if (!title || !title[0]) return NULL;
+    char *ct = clean_lyric_title(title);
+    char *et = g_uri_escape_string(ct, NULL, TRUE);
+    char *ea = (artist && artist[0]) ? g_uri_escape_string(artist, NULL, TRUE) : NULL;
+
+    SurLyrics *ly = NULL;
+    if (ea) {
+        char *url = duration_secs > 0
+            ? g_strdup_printf("https://lrclib.net/api/get?track_name=%s&artist_name=%s&duration=%lld",
+                              et, ea, (long long)duration_secs)
+            : g_strdup_printf("https://lrclib.net/api/get?track_name=%s&artist_name=%s", et, ea);
+        char *body = curl_get_text(url, cancel);
+        ly = lyrics_from_json(body);
+        g_free(body);
+        g_free(url);
+    }
+    if (!ly && !(cancel && g_cancellable_is_cancelled(cancel))) {
+        char *qraw = (artist && artist[0]) ? g_strdup_printf("%s %s", ct, artist) : g_strdup(ct);
+        char *eq = g_uri_escape_string(qraw, NULL, TRUE);
+        char *url = g_strdup_printf("https://lrclib.net/api/search?q=%s", eq);
+        char *body = curl_get_text(url, cancel);
+        ly = lyrics_from_json(body);
+        g_free(body);
+        g_free(url);
+        g_free(eq);
+        g_free(qraw);
+    }
+    if (!ly && !(cancel && g_cancellable_is_cancelled(cancel))) {
+        char *url = g_strdup_printf("https://lrclib.net/api/search?q=%s", et);
+        char *body = curl_get_text(url, cancel);
+        ly = lyrics_from_json(body);
+        g_free(body);
+        g_free(url);
+    }
+    g_free(ea);
+    g_free(et);
+    g_free(ct);
+    return ly;
 }
 
 /* ── Artwork & Adaptive Color Extraction ────────────────────────────────── */
@@ -1074,17 +1526,23 @@ void sur_extract_palette(GdkPixbuf *pb, uint8_t accent[3], uint8_t tint[3]) {
 
 char *sur_tint_css(const uint8_t accent[3], const uint8_t tint[3]) {
     double lum = 0.2126 * accent[0] + 0.7152 * accent[1] + 0.0722 * accent[2];
-    const char *fg = lum > 145.0 ? "#14131c" : "#ffffff";
+    const char *fg = lum > 135.0 ? "#0a0a0f" : "#ffffff";
     return g_strdup_printf(
-        ".sur-window.sur-tinted{background-image:radial-gradient(circle at 50%% 18%%,rgba(%u,%u,%u,0.34),rgba(26,24,34,0.98) 72%%);}"
-        ".sur-play-button{background-color:rgb(%u,%u,%u);color:%s;}"
-        ".sur-play-button:hover{background-color:rgba(%u,%u,%u,0.9);}"
+        ".sur-window.sur-tinted{background-image:radial-gradient(circle at 50%% 18%%,rgba(%u,%u,%u,0.36),rgba(10,10,15,0.99) 74%%);}"
+        ".sur-play-button,.sur-accent-btn{background-color:rgb(%u,%u,%u);color:%s;}"
+        ".sur-play-button:hover,.sur-accent-btn:hover{background-color:rgba(%u,%u,%u,0.9);}"
         "scale.sur-seek highlight{background-color:rgb(%u,%u,%u);}"
-        ".sur-toggle-active{color:rgb(%u,%u,%u);}",
+        "scale.sur-seek slider{background-color:rgb(%u,%u,%u);}"
+        ".sur-toggle-active,.sur-accent-text{color:rgb(%u,%u,%u);}"
+        ".sur-mini-bar{background-color:rgba(%u,%u,%u,0.34);}"
+        ".sur-mini-progress progress{background-color:rgb(%u,%u,%u);}",
         tint[0], tint[1], tint[2],
         accent[0], accent[1], accent[2], fg,
         accent[0], accent[1], accent[2],
         accent[0], accent[1], accent[2],
+        accent[0], accent[1], accent[2],
+        accent[0], accent[1], accent[2],
+        tint[0], tint[1], tint[2],
         accent[0], accent[1], accent[2]);
 }
 
@@ -1227,4 +1685,164 @@ GBytes *sur_fetch_url_bytes(const char *url) {
         return NULL;
     }
     return out;
+}
+
+/* ── Personal Hero & Public Dynamic 10-Palette Hand-Drawn Vinyl ─────────── */
+
+static const SurVinylPalette VINYL_PALETTES[10] = {
+    {{0x26, 0x1F, 0x4D}, {0x12, 0x10, 0x24}, {0xB5, 0x9C, 0xFF}, {0x2B, 0x20, 0x5C}}, /* Midnight Indigo */
+    {{0x47, 0x25, 0x1D}, {0x1E, 0x10, 0x0E}, {0xFF, 0xB7, 0x8A}, {0x4A, 0x25, 0x1B}}, /* Warm Terracotta */
+    {{0x14, 0x3C, 0x36}, {0x0A, 0x1D, 0x1B}, {0x7C, 0xF2, 0xD2}, {0x15, 0x3D, 0x36}}, /* Deep Emerald */
+    {{0x4A, 0x19, 0x31}, {0x1F, 0x0C, 0x17}, {0xFF, 0x92, 0xBE}, {0x4A, 0x1B, 0x33}}, /* Crimson Rose */
+    {{0x14, 0x33, 0x47}, {0x0A, 0x18, 0x24}, {0x7C, 0xD6, 0xFF}, {0x16, 0x35, 0x4A}}, /* Ocean Teal */
+    {{0x3A, 0x1D, 0x4D}, {0x19, 0x0D, 0x24}, {0xE0, 0x9E, 0xFF}, {0x3C, 0x1F, 0x52}}, /* Royal Plum */
+    {{0x1A, 0x29, 0x52}, {0x0C, 0x13, 0x26}, {0x8E, 0xB8, 0xFF}, {0x1B, 0x2B, 0x54}}, /* Cobalt Night */
+    {{0x45, 0x30, 0x14}, {0x1E, 0x16, 0x0A}, {0xFF, 0xD0, 0x7A}, {0x47, 0x31, 0x14}}, /* Amber Espresso */
+    {{0x21, 0x3D, 0x1C}, {0x0E, 0x1C, 0x0D}, {0xA8, 0xF0, 0x96}, {0x22, 0x3F, 0x1D}}, /* Forest Sage */
+    {{0x4D, 0x1E, 0x26}, {0x21, 0x0E, 0x13}, {0xFF, 0x9E, 0x9E}, {0x4D, 0x1F, 0x28}}, /* Sunset Coral */
+};
+
+char *sur_personal_hero_path(void) {
+    char *p = g_build_filename(g_get_user_data_dir(), "sur", "hero.webp", NULL);
+    if (g_file_test(p, G_FILE_TEST_IS_REGULAR)) return p;
+    g_free(p);
+    return NULL;
+}
+
+char *sur_default_vinyl_path(void) {
+    char *p1 = g_build_filename(g_get_user_data_dir(), "sur", "default_vinyl.webp", NULL);
+    if (g_file_test(p1, G_FILE_TEST_IS_REGULAR)) return p1;
+    g_free(p1);
+    static const char *const FALLBACKS[] = {
+        "/usr/local/share/sur/default_vinyl.webp",
+        "/usr/share/sur/default_vinyl.webp",
+        "data/sur_default_vinyl.webp",
+    };
+    for (size_t i = 0; i < G_N_ELEMENTS(FALLBACKS); i++) {
+        if (g_file_test(FALLBACKS[i], G_FILE_TEST_IS_REGULAR))
+            return g_strdup(FALLBACKS[i]);
+    }
+    return NULL;
+}
+
+void sur_vinyl_palette_for_track(const char *title, const char *artist, SurVinylPalette *out) {
+    if (!out) return;
+    uint32_t h = 2166136261u;
+    bool any = false;
+    const char *parts[2] = {title, artist};
+    for (int k = 0; k < 2; k++) {
+        if (!parts[k]) continue;
+        for (const unsigned char *p = (const unsigned char *)parts[k]; *p; p++) {
+            unsigned char c = (*p < 0x80) ? (unsigned char)g_ascii_tolower((char)*p) : *p;
+            if (g_ascii_isspace((char)c)) continue;
+            h ^= c;
+            h *= 16777619u;
+            any = true;
+        }
+        h ^= '|';
+        h *= 16777619u;
+    }
+    *out = VINYL_PALETTES[any ? (h % G_N_ELEMENTS(VINYL_PALETTES)) : 0];
+}
+
+SurArtwork *sur_artwork_personal_hero(void) {
+    char *hp = sur_personal_hero_path();
+    if (!hp) return NULL;
+    char *data = NULL;
+    gsize len = 0;
+    SurArtwork *art = NULL;
+    if (g_file_get_contents(hp, &data, &len, NULL) && len > 0) {
+        GFile *f = g_file_new_for_path(hp);
+        char *uri = g_file_get_uri(f);
+        g_object_unref(f);
+        art = sur_artwork_from_bytes((const uint8_t *)data, len, uri);
+        g_free(uri);
+        g_free(data);
+    }
+    g_free(hp);
+    return art;
+}
+
+static GdkPixbuf *load_scaled_vinyl_mask(int size) {
+    char *vp = sur_default_vinyl_path();
+    if (!vp) return NULL;
+    GdkPixbuf *raw = gdk_pixbuf_new_from_file(vp, NULL);
+    g_free(vp);
+    if (!raw) return NULL;
+    GdkPixbuf *with_a = gdk_pixbuf_get_has_alpha(raw) ? g_object_ref(raw) : gdk_pixbuf_add_alpha(raw, FALSE, 0, 0, 0);
+    g_object_unref(raw);
+    if (!with_a) return NULL;
+    GdkPixbuf *scaled = (gdk_pixbuf_get_width(with_a) == size && gdk_pixbuf_get_height(with_a) == size)
+        ? g_object_ref(with_a)
+        : gdk_pixbuf_scale_simple(with_a, size, size, GDK_INTERP_BILINEAR);
+    g_object_unref(with_a);
+    return scaled;
+}
+
+SurArtwork *sur_artwork_tinted_vinyl(const char *title, const char *artist) {
+    const int side = 384;
+    GdkPixbuf *mask = load_scaled_vinyl_mask(side);
+    if (!mask) return NULL;
+
+    SurVinylPalette pal;
+    sur_vinyl_palette_for_track(title, artist, &pal);
+
+    gsize total = (gsize)side * (gsize)side * 4u;
+    uint8_t *buf = g_malloc(total);
+    const guchar *mp = gdk_pixbuf_read_pixels(mask);
+    int mstride = gdk_pixbuf_get_rowstride(mask);
+    double cx = side * 0.5, cy = side * 0.45, max_r = side * 0.72;
+
+    for (int y = 0; y < side; y++) {
+        const guchar *mrow = mp + y * mstride;
+        uint8_t *drow = buf + (size_t)y * (size_t)side * 4u;
+        double dy = y - cy;
+        for (int x = 0; x < side; x++) {
+            double dx = x - cx;
+            double t = sqrt(dx * dx + dy * dy) / max_r;
+            if (t > 1.0) t = 1.0;
+            double br = pal.center[0] + (pal.edge[0] - pal.center[0]) * t;
+            double bg = pal.center[1] + (pal.edge[1] - pal.center[1]) * t;
+            double bb = pal.center[2] + (pal.edge[2] - pal.center[2]) * t;
+
+            double a = mrow[x * 4 + 3] / 255.0;
+            drow[x * 4 + 0] = (uint8_t)llround(br * (1.0 - a) + pal.ink[0] * a);
+            drow[x * 4 + 1] = (uint8_t)llround(bg * (1.0 - a) + pal.ink[1] * a);
+            drow[x * 4 + 2] = (uint8_t)llround(bb * (1.0 - a) + pal.ink[2] * a);
+            drow[x * 4 + 3] = 255;
+        }
+    }
+    g_object_unref(mask);
+
+    GBytes *bytes = g_bytes_new_take(buf, total);
+    SurArtwork *art = g_new0(SurArtwork, 1);
+    art->texture = gdk_memory_texture_new(side, side, GDK_MEMORY_R8G8B8A8, bytes, (gsize)side * 4u);
+    g_bytes_unref(bytes);
+    memcpy(art->accent, pal.ink, 3);
+    memcpy(art->tint, pal.tint, 3);
+    return art;
+}
+
+GdkTexture *sur_render_vinyl_badge_texture(const uint8_t ink[3], int size) {
+    GdkPixbuf *mask = load_scaled_vinyl_mask(size);
+    if (!mask) return NULL;
+    gsize total = (gsize)size * (gsize)size * 4u;
+    uint8_t *buf = g_malloc(total);
+    const guchar *mp = gdk_pixbuf_read_pixels(mask);
+    int mstride = gdk_pixbuf_get_rowstride(mask);
+    for (int y = 0; y < size; y++) {
+        const guchar *mrow = mp + y * mstride;
+        uint8_t *drow = buf + (size_t)y * (size_t)size * 4u;
+        for (int x = 0; x < size; x++) {
+            drow[x * 4 + 0] = ink[0];
+            drow[x * 4 + 1] = ink[1];
+            drow[x * 4 + 2] = ink[2];
+            drow[x * 4 + 3] = mrow[x * 4 + 3];
+        }
+    }
+    g_object_unref(mask);
+    GBytes *bytes = g_bytes_new_take(buf, total);
+    GdkTexture *tex = gdk_memory_texture_new(size, size, GDK_MEMORY_R8G8B8A8, bytes, (gsize)size * 4u);
+    g_bytes_unref(bytes);
+    return tex;
 }
