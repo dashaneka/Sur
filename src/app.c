@@ -3268,6 +3268,29 @@ static gboolean on_unix_signal(gpointer ud) {
 }
 
 int main(int argc, char **argv) {
+    /* Local Wi-Fi sync CLI: sur --sync http://<phone-ip>:8765 --pin <PIN> [--handoff] */
+    const char *sync_url = NULL;
+    const char *sync_pin = NULL;
+    bool handoff = false;
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--sync") == 0 && i + 1 < argc) {
+            sync_url = argv[++i];
+        } else if (strcmp(argv[i], "--pin") == 0 && i + 1 < argc) {
+            sync_pin = argv[++i];
+        } else if (strcmp(argv[i], "--handoff") == 0) {
+            handoff = true;
+        }
+    }
+    if (sync_url) {
+        char *msg = NULL;
+        bool ok = sur_sync_with_phone(sync_url, sync_pin, handoff, &msg);
+        if (msg) {
+            fprintf(ok ? stdout : stderr, "%s\n", msg);
+            g_free(msg);
+        }
+        return ok ? 0 : 1;
+    }
+
     AdwApplication *app = adw_application_new(APP_ID, G_APPLICATION_HANDLES_OPEN);
     g_signal_connect(app, "startup", G_CALLBACK(on_startup), NULL);
     g_signal_connect(app, "activate", G_CALLBACK(on_activate), NULL);

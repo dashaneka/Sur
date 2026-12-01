@@ -1985,3 +1985,173 @@ GdkTexture *sur_render_vinyl_badge_texture(const uint8_t ink[3], int size) {
     g_bytes_unref(bytes);
     return tex;
 }
+
+/* ── Local Wi-Fi Ecosystem Sync & Handoff with Sur for Android ──────────── */
+
+static void json_append_escaped(GString *out, const char *s) {
+    g_string_append_c(out, '"');
+    if (s) {
+        for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+            switch (*p) {
+                case '"':  g_string_append(out, "\\\""); break;
+                case '\\': g_string_append(out, "\\\\"); break;
+                case '\n': g_string_append(out, "\\n");  break;
+                case '\r': g_string_append(out, "\\r");  break;
+                case '\t': g_string_append(out, "\\t");  break;
+                default:
+                    if (*p >= 0x20) g_string_append_c(out, (char)*p);
+                    break;
+            }
+        }
+    }
+    g_string_append_c(out, '"');
+}
+
+bool sur_sync_with_phone(const char *base_url, const char *pin, bool handoff, char **out_msg) {
+    if (!base_url || !base_url[0] || !pin || !pin[0]) {
+        if (out_msg) *out_msg = g_strdup("Usage: sur --sync http://<phone-ip>:8765 --pin <PIN> [--handoff]");
+        return false;
+    }
+
+    GPtrArray *items = sur_history_load(40, false);
+    GString *payload = g_string_new("{\"device\":\"Sur-Desktop\"");
+
+    if (handoff && items) {
+        for (guint i = 0; i < items->len; i++) {
+            SurHistoryItem *it = g_ptr_array_index(items, i);
+            if (it && it->is_online && it->path_or_url && it->path_or_url[0]) {
+                g_string_append(payload, ",\"nowPlaying\":{\"title\":");
+                json_append_escaped(payload, it->title ? it->title : "Online Track");
+                g_string_append(payload, ",\"artist\":");
+                json_append_escaped(payload, it->artist_or_sub ? it->artist_or_sub : "");
+                g_string_append(payload, ",\"pageUrl\":");
+                json_append_escaped(payload, it->path_or_url);
+                g_string_append(payload, ",\"isPlaying\":true}");
+                break;
+            }
+        }
+    }
+
+    g_string_append(payload, ",\"history\":[");
+    bool first = true;
+    if (items) {
+        for (guint i = 0; i < items->len; i++) {
+            SurHistoryItem *it = g_ptr_array_index(items, i);
+            if (!it || !it->is_online || !it->path_or_url || !it->path_or_url[0]) continue;
+            if (!first) g_string_append_c(payload, ',');
+            first = false;
+            g_string_append(payload, "{\"id\":");
+            char *id = g_strdup_printf("online:%s", it->path_or_url);
+            json_append_escaped(payload, id);
+            g_free(id);
+            g_string_append(payload, ",\"title\":");
+            json_append_escaped(payload, it->title ? it->title : "Online Track");
+            g_string_append(payload, ",\"artist\":");
+            json_append_escaped(payload, it->artist_or_sub ? it->artist_or_sub : "");
+            g_string_append(payload, ",\"uri\":\"\",\"isOnline\":true,\"pageUrl\":");
+            json_append_escaped(payload, it->path_or_url);
+            if (it->thumbnail && it->thumbnail[0]) {
+                g_string_append(payload, ",\"artworkUri\":");
+                json_append_escaped(payload, it->thumbnail);
+            }
+            if (it->duration_secs > 0) {
+                g_string_append_printf(payload, ",\"durationMs\":%" G_GINT64_FORMAT, it->duration_secs * 1000);
+            }
+            g_string_append_c(payload, '}');
+        }
+    }
+    g_string_append(payload, "]}");
+    if (items) g_ptr_array_unref(items);
+
+    size_t blen = strlen(base_url);
+    char *trimmed = g_strndup(base_url, (blen > 0 && base_url[blen - 1] == '/') ? blen - 1 : blen);
+    char *endpoint = g_strdup_printf("%s/api/import", trimmed);
+    char *pin_hdr = g_strdup_printf("X-Sur-Pin: %s", pin);
+    g_free(trimmed);
+
+    const char *argv[] = {
+        "curl", "-4", "-fsSL", "--max-time", "12",
+        "-X", "POST",
+        "-H", "Content-Type: application/json",
+        "-H", pin_hdr,
+        "--data-binary", "@-",
+        endpoint,
+        NULL,
+    };
+    GError *err = NULL;
+    GSubprocess *proc = g_subprocess_newv(
+        argv,
+        G_SUBPROCESS_FLAGS_STDIN_PIPE | G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_PIPE,
+        &err);
+    g_free(endpoint);
+    g_free(pin_hdr);
+
+    if (!proc) {
+        if (out_msg) *out_msg = g_strdup_printf("Sync failed to launch curl: %s", err ? err->message : "error");
+        g_clear_error(&err);
+        g_string_free(payload, TRUE);
+        return false;
+    }
+
+    char *stdout_buf = NULL;
+    char *stderr_buf = NULL;
+    bool ok = g_subprocess_communicate_utf8(proc, payload->str, NULL, &stdout_buf, &stderr_buf, &err)
+              && g_subprocess_get_successful(proc);
+    g_object_unref(proc);
+    g_string_free(payload, TRUE);
+
+    if (!ok || !stdout_buf || !stdout_buf[0]) {
+        if (out_msg) {
+            *out_msg = g_strdup_printf("Sync failed (check Wi-Fi & PIN): %s",
+                                       (stderr_buf && stderr_buf[0]) ? stderr_buf : (err ? err->message : "connection error"));
+        }
+        g_clear_error(&err);
+        g_free(stdout_buf);
+        g_free(stderr_buf);
+        return false;
+    }
+    g_clear_error(&err);
+    g_free(stderr_buf);
+
+    /* Save full phone backup JSON (Favorites + Playlists + Play Stats + History) */
+    char *dir = g_build_filename(g_get_user_data_dir(), "sur", NULL);
+    g_mkdir_with_parents(dir, 0700);
+    char *backup_path = g_build_filename(dir, "phone_sync_backup.json", NULL);
+    g_file_set_contents(backup_path, stdout_buf, -1, NULL);
+    g_free(dir);
+
+    /* Merge incoming online tracks into Desktop Sur history.tsv */
+    int imported = 0;
+    const char *cursor = stdout_buf;
+    while ((cursor = strstr(cursor, "\"pageUrl\"")) != NULL) {
+        const char *obj_start = cursor;
+        while (obj_start > stdout_buf && *obj_start != '{') obj_start--;
+        const char *obj_end = strchr(cursor, '}');
+        if (!obj_end) break;
+        char *slice = g_strndup(obj_start, (gsize)(obj_end - obj_start + 1));
+        char *url = json_extract_string(slice, "pageUrl");
+        char *title = json_extract_string(slice, "title");
+        char *artist = json_extract_string(slice, "artist");
+        char *art = json_extract_string(slice, "artworkUri");
+        if (url && sur_looks_like_url(url) && title && title[0]) {
+            sur_history_record_online(url, title, artist ? artist : "", -1, art);
+            imported++;
+        }
+        g_free(url);
+        g_free(title);
+        g_free(artist);
+        g_free(art);
+        g_free(slice);
+        cursor = obj_end + 1;
+    }
+
+    char *dev = json_extract_string(stdout_buf, "device");
+    if (out_msg) {
+        *out_msg = g_strdup_printf("Synced with %s: %d tracks merged · backup saved to %s",
+                                   (dev && dev[0]) ? dev : "Sur Android", imported, backup_path);
+    }
+    g_free(dev);
+    g_free(backup_path);
+    g_free(stdout_buf);
+    return true;
+}

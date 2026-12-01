@@ -192,4 +192,7 @@ typedef struct {
 void sur_file_meta_free(SurFileMeta *m);
 SurFileMeta *sur_probe_audio_file(const char *path);
 
+/* Local Wi-Fi Ecosystem Sync & Handoff with Sur for Android */
+bool sur_sync_with_phone(const char *base_url, const char *pin, bool handoff, char **out_msg);
+
 #endif
