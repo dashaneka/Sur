@@ -27,13 +27,15 @@ static const char BASE_CSS[] =
     "font-family:\"Anthropic Sans Display\",system-ui,sans-serif;}"
     "window.sur-window headerbar.sur-header{"
     "background-color:transparent;background-image:none;border-bottom:none;box-shadow:none;}"
-    "window.sur-window headerbar.sur-header button,window.sur-window headerbar.sur-header togglebutton,"
-    "window.sur-window headerbar.sur-header menubutton > button{"
+    "window.sur-window headerbar.sur-header button.sur-hdr-btn,"
+    "window.sur-window headerbar.sur-header togglebutton.sur-hdr-btn,"
+    "window.sur-window headerbar.sur-header menubutton.sur-hdr-btn > button{"
     "background-color:transparent;background-image:none;border:none;box-shadow:none;color:alpha(white,0.86);}"
-    "window.sur-window headerbar.sur-header button:hover,window.sur-window headerbar.sur-header togglebutton:hover,"
-    "window.sur-window headerbar.sur-header menubutton > button:hover{"
+    "window.sur-window headerbar.sur-header button.sur-hdr-btn:hover,"
+    "window.sur-window headerbar.sur-header togglebutton.sur-hdr-btn:hover,"
+    "window.sur-window headerbar.sur-header menubutton.sur-hdr-btn > button:hover{"
     "background-color:alpha(white,0.10);background-image:none;}"
-    "window.sur-window headerbar.sur-header togglebutton:checked{"
+    "window.sur-window headerbar.sur-header togglebutton.sur-hdr-btn:checked{"
     "background-color:alpha(white,0.14);background-image:none;}"
     ".sur-eyebrow{font-size:11px;font-weight:600;letter-spacing:1.2px;color:alpha(white,0.62);}"
     ".sur-cover-frame{border-radius:20px;background-color:#151520;"
@@ -2785,6 +2787,13 @@ static SurPlayer *ensure_player(AdwApplication *app) {
     GtkWidget *hdr = adw_header_bar_new();
     adw_header_bar_set_title_widget(ADW_HEADER_BAR(hdr), GTK_WIDGET(adw_window_title_new("Sur", "")));
     gtk_widget_add_css_class(hdr, "sur-header");
+    GtkWidget *hdr_btns[] = {
+        GTK_WIDGET(p->home_btn), open_btn, GTK_WIDGET(p->search_btn), GTK_WIDGET(p->history_btn),
+        GTK_WIDGET(p->volume_btn), GTK_WIDGET(p->queue_btn), GTK_WIDGET(p->sleep_btn), GTK_WIDGET(p->lyrics_btn),
+    };
+    for (size_t i = 0; i < G_N_ELEMENTS(hdr_btns); i++) {
+        gtk_widget_add_css_class(hdr_btns[i], "sur-hdr-btn");
+    }
     adw_header_bar_pack_start(ADW_HEADER_BAR(hdr), GTK_WIDGET(p->home_btn));
     adw_header_bar_pack_start(ADW_HEADER_BAR(hdr), open_btn);
     adw_header_bar_pack_start(ADW_HEADER_BAR(hdr), GTK_WIDGET(p->search_btn));
